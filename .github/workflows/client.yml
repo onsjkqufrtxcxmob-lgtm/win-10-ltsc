@@ -1,0 +1,35 @@
+name: Build and test Windows downloader
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out selected source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git init -q
+          git remote add origin "https://github.com/$env:GH_REPO.git"
+          git fetch --no-tags --depth=1 origin "$env:GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+      - name: Build x64 Windows Forms application
+        run: ./tools/build.ps1
+      - name: Verify embedded CLI, Windows UI, resume, integrity and private asset access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./bin/Tests.exe bin/LTSC-Downloader.exe embedded
+      - name: Attach only to this private draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ((gh api "repos/$env:GH_REPO" --jq .private) -ne 'true') {throw 'Private repository required'}
+          if ((gh api "repos/$env:GH_REPO/releases/480376037" --jq .draft) -ne 'true') {throw 'Draft required'}
+          gh release upload v2026.12.13 bin/LTSC-Downloader.exe bin/downloader.png
