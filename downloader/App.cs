@@ -9,8 +9,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("LTSC 镜像下载工具")]
 [assembly: AssemblyProduct("Windows 10 LTSC 2021 Office Image Downloader")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace Ltsc {
     internal class App : Form {
@@ -62,8 +62,8 @@ namespace Ltsc {
             wim.Checked=true;
             info=TextAt("选择保存位置后，工具会自动下载、合并并校验整份镜像。",32,235,500,27,14,false);
             bar.SetBounds(32,274,498,10); bar.Maximum=1000; Controls.Add(bar);
-            detail=TextAt("私有仓库需要 GitHub 授权。请预留至少 12 GB 空间。",32,293,500,45,14,false);
-            ButtonAt(login,"登录 GitHub",32,131,false); ButtonAt(stop,"暂停",278,85,false);
+            detail=TextAt("公开下载无需登录。请预留至少 12 GB 空间。",32,293,500,45,14,false);
+            ButtonAt(login,"私有仓库登录",32,131,false); ButtonAt(stop,"暂停",278,85,false);
             ButtonAt(start,"选择位置并下载",376,154,true); stop.Enabled=false;
             start.Click += async (s,e) => await Work(false);
             login.Click += async (s,e) => await Work(true);
@@ -90,7 +90,7 @@ namespace Ltsc {
             stop.Enabled=!loginOnly; bar.Value=0;
             cancel=new CancellationTokenSource();
             var ct=cancel.Token;
-            detail.ForeColor=dim; detail.Text="正在准备 GitHub 官方命令行工具…";
+            detail.ForeColor=dim; detail.Text="正在连接 GitHub…";
             info.Text=loginOnly ? "请在 GitHub 官方窗口完成登录。" : file;
             try {
                 if (!loginOnly && dest.Length>190) throw new IOException("请选择路径短一些的文件夹。");
@@ -101,8 +101,8 @@ namespace Ltsc {
                     if(!File.Exists(dest) && d.AvailableFreeSpace+(tmp.Exists ? tmp.Length : 0)<length+600L*1024*1024)
                         throw new IOException("磁盘可用空间不足。请选择其他分区，或清理空间后重试。");
                 }
-                var github=await Task.Run(()=>GitHub.Open());
-                detail.Text="正在检查私有仓库访问权限…";
+                var github=await Task.Run(()=>loginOnly ? GitHub.Open() : GitHub.ForDownload(ct));
+                detail.Text=github.Anonymous ? "已连接，开始免登录下载…" : "正在检查私有仓库访问权限…";
                 bool ready = !loginOnly && (await Task.Run(()=>github.Ready(ct)));
                 if (!ready) {
                     var choice=MessageBox.Show(this,

@@ -8,7 +8,9 @@ class FullTest {
     static void Main() {
         string target = Path.Combine(Path.GetFullPath("bin"),Media.iso);
         string stage = "";
-        var cli = GitHub.Open();
+        var cli = GitHub.ForDownload(CancellationToken.None);
+        if (Environment.GetEnvironmentVariable("TEST_ANONYMOUS")=="1" && !cli.Anonymous) throw new Exception("Expected anonymous download");
+        Console.WriteLine(cli.Anonymous ? "Anonymous HTTPS" : "GitHub CLI");
         Engine.Save(Media.Content,false,target,Media.isoSize,Media.isoSha,cli.Download,(s,b,t)=>{
             if (stage != s) { Console.WriteLine("{0} / {1}  {2}", b, t, s); stage=s; }
         },CancellationToken.None);

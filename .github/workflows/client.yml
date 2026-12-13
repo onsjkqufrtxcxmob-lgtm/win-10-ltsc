@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    if: github.repository == 'onsjkqufrtxcxmob-lgtm/win-10-ltsc' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 15
     env:
@@ -22,7 +22,7 @@ jobs:
           git checkout -q --detach FETCH_HEAD
       - name: Build x64 Windows Forms application
         run: ./tools/build.ps1
-      - name: Verify embedded CLI, Windows UI, resume, integrity and private asset access
+      - name: Verify embedded CLI, Windows UI, resume, integrity and anonymous asset access
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./bin/Tests.exe bin/LTSC-Downloader.exe embedded
+          GH_TOKEN: ${{ github.event.repository.private && github.token || '' }}
+        run: ./bin/Tests.exe bin/LTSC-Downloader.exe embedded ${{ github.event.repository.private && 'private' || 'public' }}

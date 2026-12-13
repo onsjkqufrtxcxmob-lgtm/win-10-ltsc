@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Reflection;
 using System.Threading;
 
@@ -11,6 +12,64 @@ namespace Ltsc {
         public const string Tag = "v2026.12.13";
         const string CliDigest = "76F889FFBBAE5EA459B92E11208BCF1D88A60F915655B5C39100E4033D900CF3";
         readonly string cli;
+        public bool Anonymous { get { return cli == null; } }
+
+        static HttpWebRequest Request(string name, string method) {
+            var req = (HttpWebRequest)WebRequest.Create("https://github.com/" + Repo +
+                "/releases/download/" + Tag + "/" + name);
+            req.Method = method;
+            req.UserAgent = "LTSC-Downloader/1.1";
+            req.Timeout = 30000;
+            req.ReadWriteTimeout = 45000;
+            req.MaximumAutomaticRedirections = 5;
+            req.UseDefaultCredentials = false;
+            return req;
+        }
+
+        // No API token, CLI installation or saved credentials for public releases.
+        public static GitHub ForDownload(CancellationToken token) {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var probe = Request("data-system-19.bin", "HEAD");
+            using (token.Register(probe.Abort)) {
+                try {
+                    using (var response = (HttpWebResponse)probe.GetResponse()) {
+                        token.ThrowIfCancellationRequested();
+                        if (response.StatusCode != HttpStatusCode.OK || response.ResponseUri.Scheme != "https")
+                            throw new IOException("GitHub 下载地址响应异常，请检查网络。");
+                        return new GitHub(null);
+                    }
+                } catch (WebException ex) {
+                    using (var response = ex.Response as HttpWebResponse) {
+                        token.ThrowIfCancellationRequested();
+                        if (response != null && response.StatusCode == HttpStatusCode.NotFound)
+                            return Open();
+                        throw new IOException("无法连接 GitHub 发布页，请检查网络后重试。", ex);
+                    }
+                }
+            }
+        }
+
+        static void DownloadPublic(Segment item, string temp, Action<long> progress, CancellationToken token) {
+            var request = Request(item.Name, "GET");
+            using (token.Register(request.Abort))
+            using (var response = (HttpWebResponse)request.GetResponse()) {
+                if (response.StatusCode != HttpStatusCode.OK || response.ResponseUri.Scheme != "https" ||
+                    (response.ContentLength >= 0 && response.ContentLength != item.Size))
+                    throw new IOException("GitHub 返回的文件大小或地址异常。");
+                using (var source = response.GetResponseStream())
+                using (var target = new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                    var buffer = new byte[256*1024];
+                    int n;
+                    while ((n=source.Read(buffer,0,buffer.Length)) > 0) {
+                        token.ThrowIfCancellationRequested();
+                        if (target.Position+n > item.Size) throw new IOException("下载数据过长。");
+                        target.Write(buffer,0,n);
+                        progress(target.Position);
+                    }
+                    if (target.Position != item.Size) throw new EndOfStreamException();
+                }
+            }
+        }
 
         // Only the unmodified, pinned GitHub CLI handles authentication.
         public static GitHub Open() {
@@ -64,7 +123,7 @@ namespace Ltsc {
         }
 
         public bool Ready(CancellationToken token) {
-            return Run("release view " + Tag + " --repo " + Repo + " --json tagName", null, null, token);
+            return Anonymous || Run("release view " + Tag + " --repo " + Repo + " --json tagName", null, null, token);
         }
         public void Login() {
             var si = new ProcessStartInfo(cli, "auth login --hostname github.com --git-protocol https --web");
@@ -84,7 +143,18 @@ namespace Ltsc {
                     if (File.Exists(temp)) File.Delete(temp);
                     if (token.WaitHandle.WaitOne(2000*n)) token.ThrowIfCancellationRequested();
                 }
-                if (Run(args, temp, progress, token) && File.Exists(temp) && new FileInfo(temp).Length == item.Size) return;
+                if (Anonymous) {
+                    try {
+                        DownloadPublic(item, temp, progress, token);
+                        return;
+                    } catch (WebException ex) {
+                        if (ex.Response != null) ex.Response.Close();
+                        token.ThrowIfCancellationRequested();
+                    } catch (IOException) {
+                        token.ThrowIfCancellationRequested();
+                        if (n == 2) throw;
+                    }
+                } else if (Run(args, temp, progress, token) && File.Exists(temp) && new FileInfo(temp).Length == item.Size) return;
             }
             throw new IOException("下载中断，请确认网络及 GitHub 仓库权限，再选原位置继续下载。");
         }

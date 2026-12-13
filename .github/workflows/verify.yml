@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   download:
-    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    if: github.repository == 'onsjkqufrtxcxmob-lgtm/win-10-ltsc' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -29,5 +29,6 @@ jobs:
           if ((Get-PSDrive -Name $PWD.Drive.Name).Free -lt 11500000000) {throw 'Insufficient temporary disk space'}
       - name: Download through the application and verify ISO and WIM SHA-256
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.event.repository.private && github.token || '' }}
+          TEST_ANONYMOUS: ${{ github.event.repository.private && '0' || '1' }}
         run: ./bin/FullTest.exe

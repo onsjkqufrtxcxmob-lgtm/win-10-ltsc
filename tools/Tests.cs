@@ -68,7 +68,8 @@ class Tests {
                 }
                 app.Close();
             }
-            var hub = GitHub.Open();
+            var hub = GitHub.ForDownload(token);
+            if (args.Length > 2 && args[2] == "public") Assert(hub.Anonymous);
 #else
             var hub = new GitHub(args[1]);
 #endif
@@ -77,7 +78,7 @@ class Tests {
             string sample = Path.Combine(folder,"sample with spaces.bin");
             Engine.Save(new[]{last},true,sample,last.Size,last.Digest,hub.Download,report,token);
             Assert(Engine.Hash(sample)==last.Digest);
-            Console.WriteLine("OK: private release asset downloaded & verified via native CLI: "+last.Digest);
+            Console.WriteLine("OK: verified release sample via " + (hub.Anonymous ? "anonymous HTTPS" : "GitHub CLI") + " " + last.Digest);
         } finally {Directory.Delete(folder,true);}
     }
 }
