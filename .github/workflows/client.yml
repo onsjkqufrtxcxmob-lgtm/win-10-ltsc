@@ -2,7 +2,7 @@ name: Build and test Windows downloader
 on:
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     if: github.event.repository.private && github.ref == 'refs/heads/main'
@@ -26,10 +26,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./bin/Tests.exe bin/LTSC-Downloader.exe embedded
-      - name: Attach only to this private draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ((gh api "repos/$env:GH_REPO" --jq .private) -ne 'true') {throw 'Private repository required'}
-          if ((gh api "repos/$env:GH_REPO/releases/480376037" --jq .draft) -ne 'true') {throw 'Draft required'}
-          gh release upload v2026.12.13 bin/LTSC-Downloader.exe bin/downloader.png
