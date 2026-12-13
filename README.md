@@ -4,12 +4,11 @@
 
 **[下载 LTSC-Downloader.exe](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/releases/download/v2026.12.13/LTSC-Downloader.exe)**　·　[打开 Release](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/releases/tag/v2026.12.13)
 
-只需运行这一个 Windows 工具。它会按所选格式下载所需数据、自动合并并核对 SHA-256。完成后，保存文件夹中得到一个完整镜像。Release 中的 `data-*.bin` 供工具自动读取，请保留全部数据文件。
+下载工具 v1.1 支持免登录下载。它会按所选格式下载所需数据、自动合并并核对 SHA-256。完成后，保存文件夹中得到一个完整镜像。Release 中的 `data-*.bin` 供工具自动读取，请保留全部数据文件。
 
 1. 在 Windows 10 或 11 的 64 位电脑上运行下载工具，选 **WIM** 或 **ISO**，点击 **选择位置并下载**。所在分区建议预留 12 GB。
-2. 这是私有仓库。若本机尚未授权，按提示完成 GitHub 官方登录，在浏览器中确认授权给有权访问此仓库的账号。已登录网页不代表命令行已授权。
-3. 首次登录如果询问是否为 Git 配置凭据，仅下载镜像可选 **No**。无需在聊天、仓库或下载工具中粘贴密码或令牌。
-4. 如需中断，点击 **暂停**。下次选择相同格式和文件夹，工具会检查已完成的部分并继续。请保留临时的 `.partial` 文件，直到显示整文件校验通过。
+2. 仓库公开时，工具直接通过 HTTPS 下载，无需登录或安装 GitHub CLI。左下角的 **私有仓库登录** 仅在仓库转回私有后使用。
+3. 下载过程中可以点击 **暂停**。下次选择相同格式和文件夹，工具会核对已完成的部分并继续。请保留临时的 `.partial` 文件，直到显示整文件校验通过。
 
 ![下载工具实测界面](docs/screenshots/downloader.png)
 
@@ -40,7 +39,7 @@
 
 ## 工具与验证
 
-下载工具源代码在 [downloader](downloader) 中，内含 [GitHub CLI 2.107.0](https://github.com/cli/cli/releases/tag/v2.107.0) 的 Windows x64 官方压缩包和授权文件。首次使用时将校验过的客户端解压至当前用户的 `%LOCALAPPDATA%\LTSC-Downloader\gh-2.107.0`，认证由 GitHub CLI 管理。工具不自动安装系统，也不会清盘。此自建工具没有代码签名，Windows 可能显示未知发布者提示。
+下载工具源代码在 [downloader](downloader) 中，内含 [GitHub CLI 2.107.0](https://github.com/cli/cli/releases/tag/v2.107.0) 的 Windows x64 官方压缩包和授权文件。仅在需要私有访问或主动选择私有仓库登录时，才将校验过的客户端解压至当前用户的 `%LOCALAPPDATA%\LTSC-Downloader\gh-2.107.0`，认证由 GitHub CLI 管理。如仓库转回私有，请按提示使用有访问权限的账号在 GitHub 网页授权。仅下载时可对配置 Git 凭据的提问选择 No。工具不自动安装系统，也不会清盘。此自建工具没有代码签名，Windows 可能显示未知发布者提示。
 
 [程序及镜像的 SHA-256](docs/校验值.txt)　·　[数据文件清单](assets.json)　·　[GitHub CLI 许可](downloader/GitHub-CLI-LICENSE.txt)
 
