@@ -1,0 +1,14 @@
+*.iso
+*.wim
+*.swm
+*.esd
+*.iso.*
+*.wim.*
+*.chunk
+*.partial
+*.part
+*.tmp
+*.zip
+__pycache__/
+bin/
+obj/

@@ -1,0 +1,77 @@
+﻿Windows 10 企业版 LTSC 2021 · 简体中文 · x64 · 软件预装版
+2026 年 12 月 13 日
+
+一、两种文件任选一种
+
+用 DiskGenius 在 PE 中手动分区后，直接用 PE\install.wim，映像索引选 1。WIM 自身不能直接引导。本次最终 WIM 为 9,736,742,964 字节。
+完整启动镜像为 Win10-LTSC-2021-x64-zhCN-Preinstalled.iso，大小为 10,712,700,928 字节，可使用兼容大文件的启动盘制作工具。ISO 内的 sources\install.wim 与 PE 版内容完全一致。
+文件名以 Office.iso 结尾的是旧版，需要另点安装。若要软件开箱可用，请使用预装版。
+建议用 16 GB 或更大的 U 盘，存储 ISO 或 WIM 的分区用 NTFS 或 exFAT。FAT32 放不下这么大的单文件。
+下载后可以用 Windows PowerShell 的 Get-FileHash -Algorithm SHA256 -LiteralPath '文件的完整路径' 核对 SHA256.txt。
+
+二、在 PE 中装到一个 C 盘
+
+1. 先备份目标硬盘的重要资料，核实盘号、容量、型号。镜像没有清盘、合区或隐藏其他硬盘的脚本。
+2. 按你的方案在 DiskGenius 里分区。UEFI 启动通常使用 GPT，保留必需的 EFI 系统分区、MSR 和已有的恢复分区。这些分区在正式系统内不分配普通盘符。剩余空间可用作一个 NTFS 系统分区。
+3. 用 PE 中支持 WIM 的 Windows 安装工具选择 install.wim 的索引 1，将系统分区与引导分区选在正确的目标硬盘上，按工具提示完成引导设置。PE 临时盘符和进入 Windows 后的盘符可能不同，按分区容量和位置辨认。
+4. 让安装程序走完 Windows 首次设置。其他硬盘、已有数据卷、U 盘和光驱仍可能显示盘符。只希望看到 C 盘时，先拔掉不需要的可移动设备。不要为了隐藏盘符删除有数据的分区。
+
+三、第一次进入桌面
+
+正常完成 Windows 地区、键盘及账户设置即可。全部应用已放入系统映像，首次登录不会运行 OfficeKit 或批量安装器。第一次打开应用仍可能要求同意许可、设置偏好、登录、更新或联网。聊天、网盘和远程服务没有预置账号。
+桌面保留“此电脑”和回收站，隐藏控制面板图标，显示文件扩展名。7-Zip 在开始菜单中。
+首次登录时，Windows 通过新账户的 RunOnce 项执行一次 C:\Windows\Setup\Scripts\DoubaoKeyboard.cmd，可能短暂出现命令窗口。它只负责在已有的简体中文键盘列表中追加豆包输入法，保留微软拼音，无需点击安装。稍等片刻后用 Win + 空格切换。如果新账户的输入法列表里还没有它，可到设置 → 时间和语言 → 语言 → 中文（简体）→ 选项 → 添加键盘中选择豆包输入法。开始菜单中还提供豆包输入法设置和 WPS 各组件的入口。
+仅限提前拿到预装版 WIM（SHA-256 以 1E436EC8 开头）的用户，如果豆包输入法尚未列出，也可以在自己的 Windows 账户中运行单独提供的 DoubaoKeyboard.cmd。最终版已经内置，正常情况下无需另下。
+WPS 是个人版。封装时已移除临时账户注册的 WPS 系统共享扩展，文字、表格、演示、PDF 均已保留。百度网盘及其配套服务已移至 Program Files (x86) 目录，后续更新可能需要管理员权限。
+夸克网盘的安装器在母机中停滞，已从其官方安装包直接部署客户端并创建快捷方式。可从桌面打开，未注册独立卸载项或 Office 插件。后续更新或移除请按厂商说明操作。程序目录是 C:\Program Files\QuarkCloudDrive。
+ToDesk 未绑定账号、未配置无人值守或固定密码。镜像排除了母机的 ToDesk 本地配置。首次联网后请检查远程访问和开机自启设置，不需要远控时建议退出或卸载。
+保留 Windows Defender、Windows Update 及恢复环境文件。系统基于原版 19044.1288，未集成后续累积补丁。装好后请尽快运行 Windows 更新，并按适用许可激活。镜像不含激活工具或密钥。
+微软列出的 Windows 10 企业版 LTSC 2021 支持结束日期是 2027 年 1 月 12 日。
+https://learn.microsoft.com/zh-cn/lifecycle/products/windows-10-enterprise-ltsc-2021
+
+四、来源和核验
+
+原版文件为 zh-cn_windows_10_enterprise_ltsc_2021_x64_dvd_033b7312.iso。
+下载来源为 Internet Archive 镜像副本，原版 SHA-256 与独立目录记录一致。
+C117C5DDBC51F315C739F9321D4907FA50090BA7B48E7E9A2D173D49EF2F73A3
+https://archive.org/details/zh-cn_windows_10_enterprise_ltsc_2021_x64_dvd_033b7312
+https://files.rg-adguard.net/file/7ce8b5a4-57d2-905c-62f3-e4d44e25bcf3
+成品校验值见 SHA256.txt。Packages.json 保留了制作时的安装包来源、版本和校验值，其中的参数是旧版安装助手的记录。新版不依赖该文件，重装后不需要重复执行安装。预装软件清单.csv 列出了打开方式、启动程序的路径和 SHA-256，软件更新后程序文件的校验值会变化。
+QQ 使用 WinGet 记录的腾讯 9.9.38.55173 x64 包，下载路径中标有 beta。ToDesk 采用腾讯软件中心提供的原厂签名完整包。WPS 是中国大陆个人版，使用权限和收费功能以厂商许可为准。
+
+五、软件及组件版本
+
+运行组件
+Microsoft Visual C++ 运行库 (x86)  14.52.37029.0
+Microsoft Visual C++ 运行库 (x64)  14.52.37029.0
+Microsoft Edge WebView2 运行时  158.0.4370.61
+Microsoft .NET Framework  3.5
+
+办公及常用软件
+7-Zip  26.06
+Everything 文件搜索  1.4.1.1032
+Google Chrome  159.0.8154.59
+微信  4.2.1.52
+QQ NT  9.9.38.55173
+WPS Office 个人版  12.1.0.29690
+企业微信  5.0.16.6016
+钉钉  8.2.0.260119001
+百度网盘  8.11.2
+夸克网盘  3.24.0
+PixPin 截图  3.6.6.0
+PotPlayer 播放器  26.10.21.0
+豆包输入法  1.1.3.7
+ToDesk 远程控制  5.5.0.0
+
+六、测试范围与校验
+
+已在离线 Windows 母机中检查 14 款软件的可执行文件，实际启动过 WPS、钉钉、百度网盘、夸克网盘、PixPin、ToDesk，观察到豆包输入法切换界面。没有进行账号登录、网盘同步或远程控制。使用 Sysprep 完成系统通用化，部署状态为 IMAGE_STATE_GENERALIZE_RESEAL_TO_OOBE。已校验 WIM 的完整性、文件数据和程序路径。
+钉钉安装程序退出时报错。之后核对了程序目录中 179 个文件的签名摘要，均匹配，并在封装前确认钉钉可以启动。制作母机时，Linux 下的 wimlib 提示忽略了部分 Windows 文件的扩展属性。未在实体电脑验证全部硬件、系统更新和每款应用的所有功能。7-Zip 安装包无内置签名，PixPin 的证书链未能在制作环境内完整验证。两者的安装包 SHA-256 均与微软 WinGet 清单相符。
+在另一台无硬件加速、无网络的虚拟机中重新部署了预装 WIM。最初 Windows 首次设置因界面加载超时而重启，调整虚拟机计时后，系统顺利进入新建账户桌面。测试盘单独使用了应答文件和临时检查账户，交付映像未包含它们。新账户的 12 个应用桌面快捷方式及 4 个 WPS 组件入口均有对应程序，实测从桌面启动了 WPS 个人版并到达登录界面。截图为首次桌面.png、WPS首次启动.png 和输入法切换.png。
+实测中发现 Windows 的首次设置只启用了微软拼音。测试账户执行键盘配置命令后，确认可用 Win + 空格切换到豆包输入法。最终版已将这个设置加入新账户的 RunOnce 项。与首次部署的 WIM 逐项比对，原有 157904 个目录和文件条目中仅默认用户的 NTUSER.DAT 有变动，另增加了 DoubaoKeyboard.cmd。保留了原配置的 940 个注册表值。最终版重新完成 WIM 完整性验证，未重新走一遍新账户自动执行流程。
+已确认 ISO 内的 BIOS 和 UEFI 引导文件及 UDF 文件系统，使用两种启动方式均已到达简体中文 Windows 安装界面。已从 ISO 中完整读取 sources\install.wim，SHA-256 与 PE 版完全一致。
+
+SHA-256 校验值
+
+AB2DBECA8B9ABDE4CCFE551776F215A1D8CFAB0A27255983B0E5BE6E72566EE3  Win10-LTSC-2021-x64-zhCN-Preinstalled.iso
+EBF85E8C971D455AA69338FF65C132FD796CBB433E00732A6C5FE94B7290993C  PE/install.wim
