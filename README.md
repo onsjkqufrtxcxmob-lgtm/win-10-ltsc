@@ -2,6 +2,19 @@
 
 简体中文 64 位，基于 Windows 10 企业版 LTSC 2021 正式版。2026 年 12 月 13 日封装，含 14 款常用软件。完成 Windows 首次设置后即可打开应用。请使用自己的 Windows 授权，软件按各自的许可使用。
 
+**[下载 LTSC-Downloader.exe](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/releases/download/v2026.12.13/LTSC-Downloader.exe)**　·　[打开 Release](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/releases/tag/v2026.12.13)
+
+只需运行这一个 Windows 工具。它会按所选格式下载所需数据、自动合并并核对 SHA-256。完成后，保存文件夹中得到一个完整镜像。Release 中的 `data-*.bin` 供工具自动读取，请保留全部数据文件。
+
+1. 在 Windows 10 或 11 的 64 位电脑上运行下载工具，选 **WIM** 或 **ISO**，点击 **选择位置并下载**。所在分区建议预留 12 GB。
+2. 这是私有仓库。若本机尚未授权，按提示完成 GitHub 官方登录，在浏览器中确认授权给有权访问此仓库的账号。已登录网页不代表命令行已授权。
+3. 首次登录如果询问是否为 Git 配置凭据，仅下载镜像可选 **No**。无需在聊天、仓库或下载工具中粘贴密码或令牌。
+4. 如需中断，点击 **暂停**。下次选择相同格式和文件夹，工具会检查已完成的部分并继续。请保留临时的 `.partial` 文件，直到显示整文件校验通过。
+
+![下载工具实测界面](docs/screenshots/downloader.png)
+
+## 选择哪一种镜像
+
 | 要做的事 | 选择的文件 | 大小 |
 | --- | --- | --- |
 | 在 PE 中用 DiskGenius 手动分区，然后用系统部署工具安装 | `install.wim`，索引 **1** | 9.74 GB |
@@ -24,3 +37,17 @@
 - 先备份数据。系统没有自动分区脚本。若只需要一个可见的 C 盘，请在 PE 中保留必要的隐藏引导分区和恢复分区，其余空间按需分配。
 - 夸克网盘由官方安装包直接部署，无独立卸载项和 Office 插件。ToDesk 未绑定账户，无预设远控密码。首次联网后请检查远程访问设置。
 - 系统底包为 19044.1288，未集成后续累积更新。安装后请尽快更新并激活。[微软列出的支持结束日期](https://learn.microsoft.com/zh-cn/lifecycle/products/windows-10-enterprise-ltsc-2021)为 2027 年 1 月 12 日。
+
+## 工具与验证
+
+下载工具源代码在 [downloader](downloader) 中，内含 [GitHub CLI 2.107.0](https://github.com/cli/cli/releases/tag/v2.107.0) 的 Windows x64 官方压缩包和授权文件。首次使用时将校验过的客户端解压至当前用户的 `%LOCALAPPDATA%\LTSC-Downloader\gh-2.107.0`，认证由 GitHub CLI 管理。工具不自动安装系统，也不会清盘。此自建工具没有代码签名，Windows 可能显示未知发布者提示。
+
+[程序及镜像的 SHA-256](docs/校验值.txt)　·　[数据文件清单](assets.json)　·　[GitHub CLI 许可](downloader/GitHub-CLI-LICENSE.txt)
+
+可在 Windows PowerShell 中对下载的程序执行以下命令，和上方校验文件对照。
+
+```powershell
+Get-FileHash .\LTSC-Downloader.exe -Algorithm SHA256
+```
+
+如需自行构建，在 Windows x64 安装 .NET Framework 4.8 后，从仓库根目录运行 `tools\build.ps1`。构建过程会核验 GitHub CLI 官方包的摘要。支持暂停和校验续传的下载代码位于 [Engine.cs](downloader/Engine.cs)，文件和 Release 地址已固定到本版。可在 Actions 中手动运行整份镜像下载验证。
