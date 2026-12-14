@@ -5,11 +5,12 @@ try {
     $disk=Connect-FactoryDisk
     $os=Get-Partition -DiskNumber $disk.Number|Where-Object { $_.Size -gt 80GB }
     if(@($os).Count -ne 1){throw 'Unexpected layout'}
-    $os|Add-PartitionAccessPath -AssignDriveLetter
+    if(!$os.DriveLetter){$os|Add-PartitionAccessPath -AssignDriveLetter}
     $os=Get-Partition -DiskNumber $disk.Number -PartitionNumber $os.PartitionNumber
     if(!$os.DriveLetter -or ($os|Get-Volume).FileSystemLabel -ne 'REFOS'){throw 'Not the reference partition'}
     $v="$($os.DriveLetter):"
     if(!(Test-Path "$v\Factory\reference-only")){throw 'Missing build marker'}
+    if(Test-Path "$v\Factory\steps.txt"){Get-Content "$v\Factory\steps.txt"}
     if(Test-Path "$v\Factory\FAIL.txt"){Get-Content "$v\Factory\FAIL.txt";throw 'Audit install failed'}
     if(!(Test-Path "$v\Factory\installed.flag")){throw 'No audit completion record'}
     $state=Get-Content "$v\Windows\Setup\State\State.ini" -Raw

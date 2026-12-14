@@ -7,6 +7,7 @@ if(!(Test-Path "$root\reference-only") -or !(Get-CimInstance Win32_ComputerSyste
    @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue).Count){throw 'Must run on the dedicated offline audit VM'}
 function Install-PackageFile($path,$arguments,[int]$minutes=20) {
     Write-Host "Installing $path"
+    (Split-Path $path -Leaf) | Add-Content C:\Factory\steps.txt
     $p=Start-Process $path -ArgumentList $arguments -PassThru
     if (!$p.WaitForExit(60000*$minutes)){throw "Timeout: $path"}
     if($p.ExitCode -notin @(0,3010,1638)){throw "Installer returned $($p.ExitCode): $path"}
@@ -29,10 +30,17 @@ try {
         if((Get-FileHash $exe).Hash -ne $app.sha256){throw "Hash mismatch: $($app.id)"}
         if($app.flags -eq 'msi'){Install-PackageFile msiexec.exe "/i $exe /qn /norestart ALLUSERS=1"}
         elseif($app.id -eq 'Quark'){
-            # Install to the machine scope, and require a real executable.
-            Install-PackageFile $exe $app.flags
+            # Avoid per-user setup under the temporary administrator.
+            $quarkDir='C:\Program Files\QuarkCloudDrive'
+            & "$root\innoextract.exe" -s -d "$root\Quark" "$exe"
+            if(Test-Path "$root\Quark\app\app-3.24.0\QuarkCloudDrive.exe"){
+                Copy-Item "$root\Quark\app" $quarkDir -Recurse
+            }else{
+                Install-PackageFile $exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /ALLUSERS /DIR="C:\Program Files\QuarkCloudDrive"' 4
+            }
         } else { Install-PackageFile $exe $app.flags }
         if(!$app.exe){continue}
+        for($wait=0; $wait -lt 25 -and !(Test-Path $app.exe); $wait++){Start-Sleep 2}
         if($app.id -eq 'Baidu' -and !(Test-Path $app.exe) -and (Test-Path "$env:APPDATA\baidunetdisk\BaiduNetdisk.exe")){
             Stop-Process -Name BaiduNetdisk -ErrorAction SilentlyContinue
             Copy-Item "$env:APPDATA\baidunetdisk" (Split-Path $app.exe) -Recurse
@@ -68,7 +76,7 @@ try {
         if($LASTEXITCODE){throw "Archive verification failed: $format"}
     }
     Install-PackageFile .\Kugou.exe '/S'
-    Install-PackageFile .\TBTool.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /S /D=C:\TBTool'
+    Install-PackageFile .\TBTool.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=C:\TBTool' 5
     foreach($target in 'KuGou.exe','图吧工具箱.exe'){
         $path=Get-ChildItem 'C:\Program Files','C:\Program Files (x86)','C:\TBTool','C:\KuGou','C:\图吧工具箱' -File -Filter $target -Recurse -ErrorAction SilentlyContinue|Select-Object -First 1
         if(!$path){throw "Not found for all users: $target"}
@@ -82,6 +90,7 @@ try {
     Stop-Transcript
     'User applications ready'|Set-Content .\installed.flag
     Start-Sleep 10
+    if(Test-Path C:\Windows\Panther\unattend.xml){Remove-Item C:\Windows\Panther\unattend.xml -Force}
     $clean='C:\Windows\System32\Sysprep\Sysprep.exe'
     Start-Process $clean -ArgumentList '/generalize /oobe /shutdown /quiet'
 } catch {

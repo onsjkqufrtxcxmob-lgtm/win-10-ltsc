@@ -1,0 +1,79 @@
+name: Assemble Windows 11 Pro offline and verify deployment
+on:
+  push:
+    branches: [win11-pro]
+    paths: [.github/workflows/assemble.yml]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    if: github.repository == 'onsjkqufrtxcxmob-lgtm/win-10-ltsc' && github.ref == 'refs/heads/win11-pro'
+    runs-on: windows-latest
+    timeout-minutes: 210
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install Microsoft ADK Deployment Tools
+        shell: powershell
+        run: .\ci\Prepare-ADK.ps1
+      - name: Restore Weixin installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-Weixin
+      - name: Restore Chrome installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-Chrome
+      - name: Restore Quark installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-Quark
+      - name: Restore ToDesk installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-ToDesk
+      - name: Restore DoubaoIME installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-DoubaoIME
+      - name: Restore QQ installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-QQ
+      - name: Restore Baidu installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-Baidu
+      - name: Restore WPS installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-WPS
+      - name: Prepare verified application cache
+        shell: pwsh
+        run: |
+          if(!(Test-Path D:\Pinned\WPS.exe)){ .\ci\Get-WPS.ps1 }
+          Get-ChildItem D:\Pinned -File|Select-Object Name,Length
+      - name: Install packages in isolated VM, generalize and capture
+        shell: powershell
+        run: .\win11\Build.ps1 -Work D:\OfficeBuild -PackageCache D:\Pinned
+      - name: Apply WIM in a second offline VM and test a new user
+        shell: powershell
+        run: .\ci\Smoke.ps1
+      - name: Verify shared WIM and ISO payloads
+        shell: powershell
+        run: python tools/pack.py D:\OfficeBuild\Output D:\OfficeBuild\Release
+      - name: Upload verified media then enable downloader
+        shell: pwsh
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: .\ci\Publish.ps1

@@ -41,6 +41,9 @@ if(!$WimOnly){
 }
 Get-DesktopPackages $store.FullName
 Get-DevPackages $factory.FullName
+Receive-File 'https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip' "$Work\inno.zip" '6989342C9B026A00A72A38F23B62A8E6A22CC5DE69805CF47D68AC2FEC993065'
+Expand-Archive "$Work\inno.zip" -DestinationPath "$Work\inno"
+Copy-Item "$Work\inno\innoextract.exe" $factory.FullName
 foreach($name in 'Install.ps1','Apps.json','DoubaoKeyboard.cmd'){Copy-Item "$PSScriptRoot\$name" $factory.FullName}
 foreach($app in Get-Content "$factory\Apps.json" -Raw -Encoding UTF8 | ConvertFrom-Json){
     $pkg=Join-Path $factory.FullName $app.file
@@ -102,9 +105,10 @@ Set-VMKeyProtector -VMName $vmName -NewLocalKeyProtector
 Enable-VMTPM -VMName $vmName
 Set-VMFirmware -VMName $vmName -EnableSecureBoot On -SecureBootTemplate MicrosoftWindows
 Start-VM -VM $vm
-$deadline=(Get-Date).AddHours(4)
+$deadline=(Get-Date).AddMinutes(65)
 do {
     Start-Sleep 20
+    Get-VM $vmName|Select-Object State,Uptime,CPUUsage,Heartbeat|Format-Table
     if((Get-Date) -gt $deadline){throw "Inspect offline reference VM $vmName. No capture was made."}
 } while ((Get-VM $vmName).State -ne 'Off')
 . "$PSScriptRoot\Capture.ps1"
