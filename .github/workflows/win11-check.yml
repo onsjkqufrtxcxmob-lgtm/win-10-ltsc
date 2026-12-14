@@ -18,31 +18,22 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           if (Test-Path .\win11\Test.ps1) { & .\win11\Test.ps1 }
-          $urls=@('https://www.tbtool.cn/','https://www.kugou.com/','https://claude.ai/api/desktop/win32/x64/msix/latest/redirect','https://www.tbtool.cn/download/','https://www.tbtool.cn/download.html','https://download.kugou.com/download/kugou_pc','https://downloads.claude.ai/claude-code-releases/latest')
-          foreach($url in $urls) {
+          curl.exe -fsSL --max-time 30 https://www.tbtool.cn/download/ | Where-Object { $_ -match '(https?://|\.js|\.7z|\.zip|\.json|\.exe|md5)' } | ForEach-Object { $_.Trim().Substring(0,[math]::Min($_.Trim().Length,230)) } | Select-Object -First 38
+          foreach ($url in @('https://claude.ai/api/desktop/win32/x64/msix/latest/redirect','https://downloads.claude.ai/claude-code-releases/latest','https://registry.npmjs.org/@openai/codex/latest','https://download.kugou.com/download/kugou_pc')) {
             Write-Host $url
-            curl.exe -sLS --max-time 15 -o NUL -w "%{http_code} %{content_type} %{url_effective}" -I $url | ForEach-Object {($_ -split '\?')[0]}
+            curl.exe -sLS --max-time 60 -o inspect.bin -w "%{http_code} %{content_type} %{size_download}" $url
+            if ((Get-Item inspect.bin).Length -lt 5000) { (Get-Content inspect.bin -Raw).Substring(0,[math]::Min(700,(Get-Item inspect.bin).Length)) }
+            else { Copy-Item inspect.bin inspect.exe -Force; (Get-AuthenticodeSignature inspect.exe).SignerCertificate.Subject }
           }
-          foreach($hostUrl in @('https://www.tbtool.cn/','https://www.tbtool.cn/download.html','https://www.kugou.com/')) {
-            $html=curl.exe -sLS --max-time 15 $hostUrl
-            $html | Where-Object {$_ -match 'href.*(download|.exe|.zip|.7z|.rar|lanzou|.pan|pan.)'} |ForEach-Object { $_.Trim().Substring(0,[math]::Min($_.Trim().Length,200)) }|Select-Object -First 15
-          }
-          $u = 'https://go.microsoft.com/fwlink?linkid=2156292'
-          curl.exe -fLsS --retry 2 $u -o catalog.cab
-          if ($LASTEXITCODE) {throw 'No catalog'}
-          $prefix=[Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$pwd\catalog.cab"),0,4)
-          Write-Host "Prefix=$prefix"
-          if ($prefix -eq 'MSCF') {
-            mkdir xml | Out-Null
-            7z e -y catalog.cab -oxml
-            Copy-Item (Get-ChildItem xml -File | Sort-Object Length -Descending | Select-Object -First 1).FullName .\products.xml
-          } else { Copy-Item catalog.cab products.xml }
-          [xml]$catalog=Get-Content .\products.xml -Raw -Encoding UTF8
-          $choices=@($catalog.SelectNodes("//*[local-name()='File']")|Where-Object { $_.LanguageCode -eq 'zh-cn' -and $_.Architecture -eq 'x64' })
-          if (!$choices) {throw 'no x64 zh-CN media'}
-          $choices | Select-Object -First 4 | ForEach-Object { $_.OuterXml -replace '\?.*?</FilePath>','</FilePath>' }
-          $node=(Invoke-RestMethod https://nodejs.org/dist/index.json|Where-Object { $_.lts -and $_.files -contains 'win-x64-msi' } | Select-Object -First 1).version
-          Write-Host "Node LTS $node"
-          $ana=(Invoke-WebRequest -UseBasicParsing https://repo.anaconda.com/archive/).Content
-          [regex]::Matches($ana,'Anaconda3-[0-9.]+-[0-9]+-Windows-x86_64.exe') | Select-Object -First 2 -ExpandProperty Value
-          (Invoke-RestMethod https://persistent.oaistatic.com/codex-app-prod/windows-store-update.json) | Select-Object storeProductId,packageIdentity,buildVersion
+          $body=@{Products='PN=Windows.Products.Cab.amd64&V=0.0.0.0';DeviceAttributes='DUScan=1;OSVersion=10.0.26100.1'} | ConvertTo-Json -Compress
+          $meta=Invoke-RestMethod -Method Post -ContentType 'application/json' -Uri 'https://fe3.delivery.mp.microsoft.com/UpdateMetadataService/updates/search/v1/bydeviceinfo/' -Body $body
+          $file=$meta.FileLocations | Where-Object { $_.FileName -like '*.cab' } | Select-Object -First 1
+          if(!$file){throw 'no products cab'}
+          $file | Select-Object FileName,Size,Digest | Format-List
+          curl.exe -sfL ($file.Url -replace '^http:','https:') -o catalog.cab
+          if($LASTEXITCODE){throw 'catalog download failed'}
+          7z e -y catalog.cab -oxml | Out-Null
+          [xml]$catalog=Get-Content (Get-ChildItem xml -File | Sort-Object Length -Descending | Select-Object -First 1).FullName -Raw -Encoding UTF8
+          $choices=@($catalog.SelectNodes("//*[local-name()='File']")|Where-Object { $_.LanguageCode -eq 'zh-cn' -and $_.Architecture -eq 'x64' -and $_.Edition -eq 'Professional' })
+          if (!$choices) {throw 'no x64 zh-CN Pro media'}
+          $choices | Select-Object FileName,Size,Sha256,FilePath | Format-List
