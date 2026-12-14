@@ -18,19 +18,28 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           if (Test-Path .\win11\Test.ps1) { & .\win11\Test.ps1 }
-          curl.exe -fsSL --max-time 30 https://www.tbtool.cn/download/ | Where-Object { $_ -match '(https?://|\.js|\.7z|\.zip|\.json|\.exe|md5)' } | ForEach-Object { $_.Trim().Substring(0,[math]::Min($_.Trim().Length,230)) } | Select-Object -First 38
-          foreach ($url in @('https://claude.ai/api/desktop/win32/x64/msix/latest/redirect','https://downloads.claude.ai/claude-code-releases/latest','https://registry.npmjs.org/@openai/codex/latest','https://download.kugou.com/download/kugou_pc')) {
-            Write-Host $url
-            curl.exe -sLS --max-time 60 -o inspect.bin -w "%{http_code} %{content_type} %{size_download}" $url
-            if ((Get-Item inspect.bin).Length -lt 5000) { (Get-Content inspect.bin -Raw).Substring(0,[math]::Min(700,(Get-Item inspect.bin).Length)) }
-            else { Copy-Item inspect.bin inspect.exe -Force; (Get-AuthenticodeSignature inspect.exe).SignerCertificate.Subject }
-          }
+          . .\win11\Fetch.ps1
+          $sdk='https://apac.tualatin.club/%E5%9B%BE%E5%90%A7%E5%B7%A5%E5%85%B7%E7%AE%B1202608%E5%AE%89%E8%A3%85%E5%8C%85.exe'
+          curl.exe -sSL --max-time 140 -o tb.exe -w "%{http_code} %{size_download}" $sdk
+          Get-FileHash tb.exe -Algorithm MD5|Format-List
+          Get-FileHash tb.exe|Format-List
+          7z l tb.exe |Select-Object -First 18
+          $pkg=Read-WebJson 'https://registry.npmjs.org/@openai/codex/latest'
+          $pkg.optionalDependencies|Format-List
+          curl.exe -fsSL --max-time 90 'https://claude.ai/api/desktop/win32/x64/msix/latest/redirect' -o desktop.msix
+          tar.exe -xOf desktop.msix AppxManifest.xml |Where-Object {$_ -match 'Identity|Dependency|TargetDeviceFamily'}|Select-Object -First 8
+          (Get-AuthenticodeSignature desktop.msix).Status
+          (Read-WebJson 'https://downloads.claude.ai/claude-code-releases/2.1.346/manifest.json').platforms.'win32-x64' |Format-List
+          Get-CodexCLI "$pwd\cli"
+          node .\cli\Codex\node_modules\@openai\codex\bin\codex.js --version
           $body=@{Products='PN=Windows.Products.Cab.amd64&V=0.0.0.0';DeviceAttributes='DUScan=1;OSVersion=10.0.26100.1'} | ConvertTo-Json -Compress
           $meta=Invoke-RestMethod -Method Post -ContentType 'application/json' -Uri 'https://fe3.delivery.mp.microsoft.com/UpdateMetadataService/updates/search/v1/bydeviceinfo/' -Body $body
           $file=$meta.FileLocations | Where-Object { $_.FileName -like '*.cab' } | Select-Object -First 1
           if(!$file){throw 'no products cab'}
           $file | Select-Object FileName,Size,Digest | Format-List
-          curl.exe -sfL ($file.Url -replace '^http:','https:') -o catalog.cab
+          Write-Host ([uri]$file.Url).Host
+          curl.exe -sSL -w "%{http_code}" $file.Url -o catalog.cab
+          if((Get-FileHash catalog.cab).Hash -ne [BitConverter]::ToString([convert]::FromBase64String($file.Digest)).Replace('-','')){throw 'Bad cab digest'}
           if($LASTEXITCODE){throw 'catalog download failed'}
           7z e -y catalog.cab -oxml | Out-Null
           [xml]$catalog=Get-Content (Get-ChildItem xml -File | Sort-Object Length -Descending | Select-Object -First 1).FullName -Raw -Encoding UTF8
