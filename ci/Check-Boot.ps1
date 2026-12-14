@@ -3,7 +3,12 @@ $ErrorActionPreference='Stop'
 . "$PSScriptRoot\..\win11\Media.ps1"
 $work='D:\RunBoot'
 New-Item $work -ItemType Directory |Out-Null
-$esd=Get-WindowsESD $work
+if($env:BOOT_SOURCE -eq '25H2'){
+    $esd="$work\Windows11.esd"
+    $url='http://dl.delivery.mp.microsoft.com/filestreamingservice/files/06947912-0f3c-4098-b6d3-05f51d27373a/26200.8875.260711-1836.25h2_ge_release_svc_refresh_CLIENTCONSUMER_RET_x64FRE_zh-cn.esd'
+    curl.exe -q -fsSL --retry 3 $url -o $esd
+    if ($LASTEXITCODE -or (Get-FileHash $esd).Hash -ne '9af007141812ab958a957d12378e79c29da712ed979697e182548dcdb5cb3d78'){throw '25H2 verification failed'}
+}else{$esd=Get-WindowsESD $work}
 $idx=Get-ProfessionalIndex $esd
 $diskFile="$work\Test.vhdx"
 New-VHD -Dynamic -SizeBytes 100GB -Path $diskFile|Out-Null
