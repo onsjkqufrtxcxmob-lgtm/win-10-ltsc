@@ -45,7 +45,9 @@ Receive-File 'https://github.com/dscharrer/innoextract/releases/download/1.9/inn
 Expand-Archive "$Work\inno.zip" -DestinationPath "$Work\inno"
 Copy-Item "$Work\inno\innoextract.exe" $factory.FullName
 foreach($name in 'Install.ps1','Apps.json','DoubaoKeyboard.cmd'){Copy-Item "$PSScriptRoot\$name" $factory.FullName}
-foreach($app in Get-Content "$factory\Apps.json" -Raw -Encoding UTF8 | ConvertFrom-Json){
+$packageList=Get-Content "$factory\Apps.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+foreach($app in $packageList){
+    Write-Host "Verify package" $app.id
     $pkg=Join-Path $factory.FullName $app.file
     if($PackageCache){
         $cacheFile=Join-Path $PackageCache (Split-Path $app.file -Leaf)

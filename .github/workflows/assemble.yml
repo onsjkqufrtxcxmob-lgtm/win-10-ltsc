@@ -64,7 +64,9 @@ jobs:
           Get-ChildItem D:\Pinned -File|Select-Object Name,Length
       - name: Install packages in isolated VM, generalize and capture
         shell: powershell
-        run: .\win11\Build.ps1 -Work D:\OfficeBuild -PackageCache D:\Pinned
+        run: |
+          try { .\win11\Build.ps1 -Work D:\OfficeBuild -PackageCache D:\Pinned }
+          catch {Write-Host $_.ScriptStackTrace;throw}
       - name: Apply WIM in a second offline VM and test a new user
         shell: powershell
         run: .\ci\Smoke.ps1

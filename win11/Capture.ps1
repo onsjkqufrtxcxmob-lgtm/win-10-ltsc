@@ -30,7 +30,7 @@ try {
     Set-DefaultProfile $v
     Test-FactoryPrivacy $v
     $expected=@('Program Files\nodejs\node.exe','Python313\python.exe','Anaconda3\python.exe','Program Files\Microsoft VS Code\Code.exe','Program Files\CodexCLI\codex.cmd','Program Files\ClaudeCode\claude.exe','Windows\Setup\Scripts\DoubaoKeyboard.cmd')
-    foreach($app in (Get-Content "$PSScriptRoot\Apps.json" -Raw -Encoding UTF8|ConvertFrom-Json)){
+    foreach($app in $packageList){
         if($app.exe){$expected+=$app.exe.Substring(3)}
     }
     foreach($file in $expected){if(!(Test-Path -LiteralPath "$v\$file" -PathType Leaf)){throw "Missing $file"}}
