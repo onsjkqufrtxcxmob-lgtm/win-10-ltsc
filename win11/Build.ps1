@@ -3,6 +3,7 @@
 #Requires -Modules Hyper-V,Dism,Storage
 param([Parameter(Mandatory=$true)][string]$Work,
       [string]$Oscdimg="$(Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe')",
+      [string]$PackageCache,
       [switch]$WimOnly)
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot\Test.ps1"
@@ -42,7 +43,16 @@ Get-DesktopPackages $store.FullName
 Get-DevPackages $factory.FullName
 foreach($name in 'Install.ps1','Apps.json','DoubaoKeyboard.cmd'){Copy-Item "$PSScriptRoot\$name" $factory.FullName}
 foreach($app in Get-Content "$factory\Apps.json" -Raw -Encoding UTF8 | ConvertFrom-Json){
-    Receive-File $app.source (Join-Path $factory.FullName $app.file) $app.sha256
+    $pkg=Join-Path $factory.FullName $app.file
+    if($PackageCache){
+        $cacheFile=Join-Path $PackageCache (Split-Path $app.file -Leaf)
+        if(Test-Path -LiteralPath $cacheFile -PathType Leaf){
+            if((Get-FileHash -LiteralPath $cacheFile).Hash -ne $app.sha256){throw "Wrong local package: $($app.id)"}
+            New-Item (Split-Path $pkg) -ItemType Directory -Force|Out-Null
+            [IO.File]::WriteAllBytes($pkg,[IO.File]::ReadAllBytes($cacheFile))
+        }
+    }
+    Receive-File $app.source $pkg $app.sha256 $app.publisher
 }
 Receive-File 'https://download.kugou.com/download/kugou_pc' "$factory\Kugou.exe" '' 'Guangzhou KuGou Computer Technology'
 Receive-File 'https://apac.tualatin.club/%E5%9B%BE%E5%90%A7%E5%B7%A5%E5%85%B7%E7%AE%B1202608%E5%AE%89%E8%A3%85%E5%8C%85.exe' "$factory\TBTool.exe" 'A7C707D8714791990613B2D20EB59C8E7854D5C0AE20FE616B583175B3436768'

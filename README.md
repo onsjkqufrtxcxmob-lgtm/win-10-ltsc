@@ -23,6 +23,8 @@ Windows 11 x64 构建主机需要 Hyper-V、可用的虚拟 TPM、Windows PowerS
 .\win11\Build.ps1 -Work D:\Win11Build
 ```
 
+可选参数 `-PackageCache D:\Installers` 只读取 Apps.json 明确列出的安装文件名（例如 Baidu.exe），逐一验证固定 SHA-256，不复制目录、配置或其他资料。默认从网络获取。
+
 只需要 PE 部署用的 WIM 时可加 `-WimOnly`。脚本从微软更新目录选取简体中文 x64 Professional，校验微软元数据与 ESD 的 SHA-256。部分微软分发地址使用 HTTP，校验链从 HTTPS 的微软元数据开始。安装器包含固定哈希和动态选择的官方版本，获取或校验失败时停止。软件源变动时先核验新包，不应绕过哈希、证书检查或安全软件。
 
 构建时只把安装器和指定脚本放入全新的无网卡虚拟机。在审计模式执行安装，随后运行 Sysprep。任何安装超时、预期文件缺失、签名或凭据检查失败都需要排查，不能将未验收的文件用作成品。虚拟机和工作目录留在本地以便排查，包含临时文件，请勿上传。微软和第三方安装程序的静默安装参数、应用预配、新用户登录、虚拟机引导仍需完整实测。
@@ -36,3 +38,11 @@ Windows 11 x64 构建主机需要 Hyper-V、可用的虚拟 TPM、Windows PowerS
 - GitHub Actions 仅校验源文件和安装包，不上传镜像、厂商安装器或测试系统。可用 `.\win11\Test.ps1` 单独执行解析和模拟隐私检查，无需进入审计模式。
 - 首次启动验收应在全新虚拟机内进行，先保持离线。检查桌面不含控制面板，应用均无需另点安装，使用 Win + 空格切换豆包输入法。确认 ToDesk 未登录且没有预设安全密码，联网前先核对远程访问和自动启动设置。
 - 在新用户终端分别检查 `node -v`、`npm.cmd -v`、`python -m pip --version`、`code --version`、`codex --version` 和 `claude --version`。在 Anaconda Prompt 中检查 `conda info` 以及 Python 路径。检查 Claude 与 Codex 图形应用能启动并要求登录。
+
+## 验证记录
+
+以下验证在临时 Windows 构建机上完成，不包含完整虚拟机封装。
+
+- [微软原始 ESD 完整性和版本](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/actions/runs/49310410919)已通过。2026 年 12 月 14 日取到 26H2 26300.10251，专业版原始索引为 7。构建时重新读取微软目录，选择 EditionId 为 Professional、架构 x64、包含 zh-CN 的映像，不写死原始索引。
+- [开发工具包与两款 CLI 测试](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/actions/runs/49307050750)运行了 codex-cli 0.177.4 和 Claude Code 2.1.346。[桌面包签名](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/actions/runs/49307476553)确认 OpenAI.Codex 26.1209.5187.0 和 Claude 19.9903.1.0。商店渠道不参与最终流程。
+- [软件包复核](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/actions/runs/49311434671)中的微信文件有腾讯有效签名，使用新 SHA-256。百度网盘改用相同哈希的百度 CDN 地址。

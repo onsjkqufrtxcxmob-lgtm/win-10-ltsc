@@ -66,16 +66,17 @@
   {
     "id": "Weixin",
     "name": "微信",
-    "version": "4.2.1.52",
+    "version": "4.2.1.0 (installer)",
     "file": "Packages\\Weixin.exe",
     "flags": "/S",
     "pattern": "^(微信|WeChat|Weixin)(\\s|$|[0-9])",
-    "sha256": "C4828FFDBD8451325689E9FEDC33F62D8A1294AA0E4839088C77575A04968080",
+    "sha256": "706DB5D95D2AED6D61B0C8256C46F808650D55CEF74EE718290AF42D5BAC33DF",
     "source": "https://dldir1v6.qq.com/weixin/Universal/Windows/WeChatWin_4.2.1.exe",
-    "bytes": 259035616,
+    "bytes": 259053104,
     "exe": "C:\\Program Files\\Tencent\\Weixin\\Weixin.exe",
     "link": "微信.lnk",
-    "desktop": true
+    "desktop": true,
+    "publisher": "Tencent Technology"
   },
   {
     "id": "QQ",
@@ -113,7 +114,7 @@
     "flags": "/S",
     "pattern": "^百度网盘|^百度云管家|^BaiduNetdisk",
     "sha256": "A887E6DF70F79A17A8AFAA66775D6F9E4B7DDD09C5FD99BB70900A5C075F1B68",
-    "source": "https://issuepcdn.baidupcs.com/issue/netdisk/yunguanjia/BaiduNetdisk_8.11.2.101.exe",
+    "source": "https://issuecdn.baidupcs.com/issue/netdisk/yunguanjia/BaiduNetdisk_8.11.2.101.exe",
     "bytes": 515198104,
     "exe": "C:\\Program Files (x86)\\BaiduNetdisk\\BaiduNetdisk.exe",
     "link": "百度网盘.lnk",

@@ -21,33 +21,32 @@ jobs:
           . .\win11\Media.ps1
           $choice=Get-ProSource $env:RUNNER_TEMP
           Write-Host $choice.FileName $choice.Sha256
-  check_packages:
-    strategy:
-      fail-fast: false
-      matrix:
-        group: ['Weixin,PotPlayer', 'WPS', 'Baidu', 'Quark,PixPin', 'ToDesk,DoubaoIME']
-    runs-on: windows-latest
-    timeout-minutes: 6
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - shell: powershell
-        env:
-          PKGS: ${{ matrix.group }}
+      - name: Verify full WPS personal installer against the pinned SHA-256
+        timeout-minutes: 12
+        shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $apps=Get-Content win11\Apps.json -Raw -Encoding UTF8|ConvertFrom-Json
-          foreach($app in $apps|Where-Object {$_.id -in ($env:PKGS -split ',')}){
-            $url=$app.source
-            if ($app.id -eq 'Baidu') {$url=$url.Replace('issuepcdn.','issuecdn.')}
-            $path=Join-Path $env:RUNNER_TEMP ($app.id+'.exe')
-            Write-Host $app.id
-            & curl.exe -q -fsSL --max-time 145 -o $path $url
-            if ($LASTEXITCODE) { Write-Host 'download incomplete';continue }
-            $hash=(Get-FileHash $path).Hash
-            $signature=Get-AuthenticodeSignature $path
-            Write-Host $hash $signature.Status $signature.SignerCertificate.Subject (Get-Item $path).Length (Get-Item $path).VersionInfo.ProductVersion
-            Write-Host 'Matches original' ($hash -eq $app.sha256)
+          $app=(Get-Content win11\Apps.json -Raw|ConvertFrom-Json)|Where-Object {$_.id -eq 'WPS'}
+          $url=$app.source
+          $n=[long]$app.bytes
+          $dir=$env:RUNNER_TEMP
+          $range=curl.exe -q -fsSL -r '0-0' --max-filesize 1 --max-time 40 -o "$dir\rangetest" -w "%{http_code}" $url
+          if ($range -eq '206') {
+            $chunk=[long][Math]::Ceiling($n/8)
+            0..7 | ForEach-Object -Parallel {
+              $start=$_*$using:chunk
+              $end=[math]::Min([long]$using:n-1,[long]($start+$using:chunk-1))
+              $result=curl.exe -q -fsSL -r "$start-$end" --max-time 585 --connect-timeout 25 -o "$using:dir\part$_" -w "%{http_code}" $using:url
+              if ($result -ne '206' -or (Get-Item "$using:dir\part$_").Length -ne 1+$end-$start){throw "Range $_ incomplete"}
+            } -ThrottleLimit 8
+            $dest=[IO.File]::Create("$dir\WPS.exe")
+            try {foreach ($i in 0..7){
+              $file=[IO.File]::OpenRead("$dir\part$i")
+              try {$file.CopyTo($dest)}finally{$file.Dispose()}
+            }}finally{$dest.Dispose()}
+          } else {
+            curl.exe -q -fsSL --max-time 600 -o "$dir\WPS.exe" $url
+            if($LASTEXITCODE){throw 'WPS download failed'}
           }
-          exit 0
+          if((Get-FileHash "$dir\WPS.exe").Hash -ne $app.sha256){throw 'WPS mismatch'}
+          Write-Host 'WPS full SHA-256 OK'
