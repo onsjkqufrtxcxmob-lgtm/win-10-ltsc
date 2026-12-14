@@ -1,0 +1,101 @@
+name: Verify offline application payload for alternate VM
+on:
+  push:
+    branches: [win11-pro]
+    paths: [.github/workflows/payload.yml]
+permissions:
+  contents: read
+jobs:
+  payload:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Restore Weixin installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-Weixin
+      - name: Restore Chrome installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-Chrome
+      - name: Restore Quark installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-Quark
+      - name: Restore ToDesk installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-ToDesk
+      - name: Restore DoubaoIME installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-DoubaoIME
+      - name: Restore QQ installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-QQ
+      - name: Restore Baidu installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-Baidu
+      - name: Restore WPS installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-WPS
+      - name: Restore PixPin installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-PixPin
+      - name: Restore PotPlayer installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-PotPlayer
+      - name: Restore TBTool installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-TBTool
+      - name: Restore Kugou installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-Kugou
+      - name: Prepare verified application cache
+        shell: pwsh
+        run: |
+          if(!(Test-Path D:\Pinned\WPS.exe)){ .\ci\Get-WPS.ps1 }
+          Get-ChildItem D:\Pinned -File|Select-Object Name,Length
+      - name: Validate installer hashes, publishers and MSIX identities
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $Work=(New-Item "$env:RUNNER_TEMP\AppStage" -ItemType Directory).FullName
+          $factory=New-Item ".\payload" -ItemType Directory
+          $store=New-Item "$factory\MSIX" -ItemType Directory
+          $PackageCache='D:\Pinned'
+          . .\win11\Fetch.ps1
+          . .\win11\Desktop.ps1
+          . .\win11\Dev.ps1
+          . .\win11\Payload.ps1
+          Get-ChildItem $factory.FullName -Recurse -File | ForEach-Object {
+              $rel=$_.FullName.Substring($factory.FullName.Length+1).Replace('\','/')
+              Write-Host 'DIGEST' (Get-FileHash -LiteralPath $_.FullName).Hash $rel
+          }
+      - uses: actions/cache/save@v4
+        with:
+          path: payload
+          enableCrossOsArchive: true
+          key: win11-payload-01
