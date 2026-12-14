@@ -18,6 +18,15 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           if (Test-Path .\win11\Test.ps1) { & .\win11\Test.ps1 }
+          $urls=@('https://www.tbtool.cn/','https://www.kugou.com/','https://claude.ai/api/desktop/win32/x64/msix/latest/redirect','https://www.tbtool.cn/download/','https://www.tbtool.cn/download.html','https://download.kugou.com/download/kugou_pc','https://downloads.claude.ai/claude-code-releases/latest')
+          foreach($url in $urls) {
+            Write-Host $url
+            curl.exe -sLS --max-time 15 -o NUL -w "%{http_code} %{content_type} %{url_effective}" -I $url | ForEach-Object {($_ -split '\?')[0]}
+          }
+          foreach($hostUrl in @('https://www.tbtool.cn/','https://www.tbtool.cn/download.html','https://www.kugou.com/')) {
+            $html=curl.exe -sLS --max-time 15 $hostUrl
+            $html | Where-Object {$_ -match 'href.*(download|.exe|.zip|.7z|.rar|lanzou|.pan|pan.)'} |ForEach-Object { $_.Trim().Substring(0,[math]::Min($_.Trim().Length,200)) }|Select-Object -First 15
+          }
           $u = 'https://go.microsoft.com/fwlink?linkid=2156292'
           curl.exe -fLsS --retry 2 $u -o catalog.cab
           if ($LASTEXITCODE) {throw 'No catalog'}
@@ -25,8 +34,8 @@ jobs:
           Write-Host "Prefix=$prefix"
           if ($prefix -eq 'MSCF') {
             mkdir xml | Out-Null
-            expand.exe -F:*.xml catalog.cab xml
-            Copy-Item xml\products.xml .
+            7z e -y catalog.cab -oxml
+            Copy-Item (Get-ChildItem xml -File | Sort-Object Length -Descending | Select-Object -First 1).FullName .\products.xml
           } else { Copy-Item catalog.cab products.xml }
           [xml]$catalog=Get-Content .\products.xml -Raw -Encoding UTF8
           $choices=@($catalog.SelectNodes("//*[local-name()='File']")|Where-Object { $_.LanguageCode -eq 'zh-cn' -and $_.Architecture -eq 'x64' })
