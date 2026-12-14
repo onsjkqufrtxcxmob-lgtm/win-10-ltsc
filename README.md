@@ -46,3 +46,4 @@ Windows 11 x64 构建主机需要 Hyper-V、可用的虚拟 TPM、Windows PowerS
 - [微软原始 ESD 完整性和版本](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/actions/runs/49310410919)已通过。2026 年 12 月 14 日取到 26H2 26300.10251，专业版原始索引为 7。构建时重新读取微软目录，选择 EditionId 为 Professional、架构 x64、包含 zh-CN 的映像，不写死原始索引。
 - [开发工具包与两款 CLI 测试](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/actions/runs/49307050750)运行了 codex-cli 0.177.4 和 Claude Code 2.1.346。[桌面包签名](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/actions/runs/49307476553)确认 OpenAI.Codex 26.1209.5187.0 和 Claude 19.9903.1.0。商店渠道不参与最终流程。
 - [软件包复核](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/actions/runs/49311434671)中的微信文件有腾讯有效签名，使用新 SHA-256。百度网盘改用相同哈希的百度 CDN 地址。
+- [WPS 个人版完整文件](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/actions/runs/49312190692) SHA-256 校验通过。[脚本与模拟隐私样本测试](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/actions/runs/49312912866)已通过。尚未在新系统中运行 Test-FirstBoot.ps1。
