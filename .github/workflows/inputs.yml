@@ -1,0 +1,58 @@
+name: Prepare signed build inputs
+on:
+  push:
+    branches: [win11-pro]
+    paths: [.github/workflows/inputs.yml]
+permissions:
+  contents: read
+jobs:
+  prefetch:
+    runs-on: windows-latest
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [WPS, QQ, Baidu, Weixin, DoubaoIME, Quark, Chrome, ToDesk]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-${{ matrix.package }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          New-Item D:\Pinned -ItemType Directory -Force|Out-Null
+          if ('${{ matrix.package }}' -eq 'WPS'){
+            .\ci\Get-WPS.ps1
+          }else{
+            . .\win11\Fetch.ps1
+            $app=(Get-Content win11\Apps.json -Raw|ConvertFrom-Json)|Where-Object Id -eq '${{ matrix.package }}'
+            Receive-File $app.source "D:\Pinned\$($app.id).exe" $app.sha256 $app.publisher
+          }
+          Get-ChildItem D:\Pinned -File|Where-Object Extension -ne '.exe' | Remove-Item
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - shell: powershell
+        run: |
+          $d='D:\check.vhdx'
+          New-VHD -Dynamic -SizeBytes 140GB -Path $d|Out-Null
+          $disk=Mount-VHD -Path $d -NoDriveLetter -PassThru|Get-Disk
+          $disk | Format-List BusType,Number,PartitionStyle,IsSystem,IsBoot
+          (Get-VHD -Path $d).DiskNumber
+          if ($disk.IsSystem -or $disk.IsBoot -or $disk.PartitionStyle -ne 'RAW' -or $disk.Number -ne (Get-VHD -Path $d).DiskNumber){throw 'Not the new VHD'}
+          $disk|Initialize-Disk -PartitionStyle GPT
+          $esp=New-Partition -DiskNumber $disk.Number -Size 300MB -GptType '{C12A7328-F81F-11D2-BA4B-00A0C93EC93B}' -AssignDriveLetter
+          $esp|Format-Volume -FileSystem FAT32 -Confirm:$false
+          $esp.DriveLetter
+          Dismount-VHD -Path $d
+          curl.exe -fsSL 'https://go.microsoft.com/fwlink/?linkid=2289980' -o D:\adksetup.exe
+          $sig=Get-AuthenticodeSignature D:\adksetup.exe
+          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation'){throw 'Microsoft ADK signature invalid'}
+          (Start-Process D:\adksetup.exe -ArgumentList '/quiet /norestart /features OptionId.DeploymentTools' -PassThru -Wait).ExitCode
+          Get-ChildItem 'C:\Program Files (x86)\Windows Kits' -Filter oscdimg.exe -Recurse|Select-Object -ExpandProperty FullName
