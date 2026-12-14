@@ -20,3 +20,16 @@
     if(!$choice -or $choice.Sha256 -notmatch '^[0-9a-f]{64}$' -or ([uri]$choice.FilePath).Host -notmatch '\.delivery\.mp\.microsoft\.com$'){throw 'Missing Microsoft Pro x64 zh-CN metadata'}
     $choice
 }
+
+function Get-WindowsESD([string]$Root) {
+    $media=Get-ProSource $Root
+    $esd="$Root\Windows11.esd"
+    if(!(Test-Path $esd)){
+        # The Microsoft catalog specifies the transport. Require its SHA-256 before any use.
+        & curl.exe -q -fsSL --retry 3 --connect-timeout 45 --output "$esd.partial" $media.FilePath
+        if($LASTEXITCODE -or (Get-FileHash "$esd.partial").Hash -ne $media.Sha256){throw 'Microsoft ESD transfer or hash check failed'}
+        Move-Item -LiteralPath "$esd.partial" -Destination $esd
+    }
+    if((Get-Item $esd).Length -ne [long]$media.Size -or (Get-FileHash $esd).Hash -ne $media.Sha256){throw 'Invalid or outdated ESD'}
+    $esd
+}

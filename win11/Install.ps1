@@ -1,0 +1,83 @@
+﻿# Run in the offline reference VM only.
+$ErrorActionPreference='Stop'
+$root='C:\Factory'
+Set-Location $root
+if(!(Test-Path "$root\reference-only") -or !(Get-CimInstance Win32_ComputerSystem).Model.Contains('Virtual Machine') -or
+   ([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value -notlike '*-500') -or
+   @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue).Count){throw 'Must run on the dedicated offline audit VM'}
+function Install-PackageFile($path,$arguments,[int]$minutes=20) {
+    Write-Host "Installing $path"
+    $p=Start-Process $path -ArgumentList $arguments -PassThru
+    if (!$p.WaitForExit(60000*$minutes)){throw "Timeout: $path"}
+    if($p.ExitCode -notin @(0,3010,1638)){throw "Installer returned $($p.ExitCode): $path"}
+}
+function Add-Link($name,$exe,$folder='C:\Users\Public\Desktop',$arguments='') {
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)){throw "No executable: $exe"}
+    $shell=New-Object -ComObject WScript.Shell
+    $shortcut=$shell.CreateShortcut((Join-Path $folder $name))
+    $shortcut.TargetPath=$exe
+    $shortcut.Arguments=$arguments
+    $shortcut.WorkingDirectory=Split-Path $exe
+    $shortcut.Save()
+}
+try {
+    Start-Transcript C:\Factory\audit.log
+    $apps=Get-Content "$root\Apps.json" -Raw -Encoding UTF8|ConvertFrom-Json
+    $start='C:\ProgramData\Microsoft\Windows\Start Menu\Programs'
+    foreach($app in $apps){
+        $exe=Join-Path $root $app.file
+        if((Get-FileHash $exe).Hash -ne $app.sha256){throw "Hash mismatch: $($app.id)"}
+        if($app.flags -eq 'msi'){Install-PackageFile msiexec.exe "/i $exe /qn /norestart ALLUSERS=1"}
+        elseif($app.id -eq 'Quark'){
+            # Install to the machine scope, and require a real executable.
+            Install-PackageFile $exe $app.flags
+        } else { Install-PackageFile $exe $app.flags }
+        if(!$app.exe){continue}
+        if($app.id -eq 'Baidu' -and !(Test-Path $app.exe) -and (Test-Path "$env:APPDATA\baidunetdisk\BaiduNetdisk.exe")){
+            Stop-Process -Name BaiduNetdisk -ErrorAction SilentlyContinue
+            Copy-Item "$env:APPDATA\baidunetdisk" (Split-Path $app.exe) -Recurse
+        }
+        if($app.desktop){Add-Link $app.link $app.exe}
+        else{Add-Link $app.link $app.exe $start}
+    }
+    Install-PackageFile msiexec.exe '/i C:\Factory\Node.msi /qn /norestart'
+    Install-PackageFile .\Python.exe '/quiet InstallAllUsers=1 TargetDir=C:\Python313 PrependPath=1 Include_pip=1 Include_test=0 Include_launcher=1 InstallLauncherAllUsers=1'
+    Install-PackageFile .\Anaconda.exe '/InstallationType=AllUsers /AddToPath=0 /RegisterPython=0 /S /D=C:\Anaconda3' 70
+    Install-PackageFile .\Git.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'
+    Install-PackageFile .\VSCode.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS="addtopath,!runcode"'
+    Add-Link 'Visual Studio Code.lnk' 'C:\Program Files\Microsoft VS Code\Code.exe'
+    Add-Link 'Anaconda Prompt.lnk' "$env:SystemRoot\System32\cmd.exe" $start '/K C:\Anaconda3\Scripts\activate.bat C:\Anaconda3'
+    if(Test-Path C:\Anaconda3\Scripts\anaconda-navigator.exe){
+        Add-Link 'Anaconda Navigator.lnk' 'C:\Anaconda3\Scripts\anaconda-navigator.exe'
+    }
+    Copy-Item .\Codex 'C:\Program Files\CodexCLI' -Recurse
+    $cli=New-Item 'C:\Program Files\ClaudeCode' -ItemType Directory
+    Copy-Item .\claude.exe $cli.FullName
+    $mp=[Environment]::GetEnvironmentVariable('Path','Machine')
+    $mp='C:\Python313;C:\Python313\Scripts;C:\Program Files\CodexCLI;C:\Program Files\ClaudeCode;C:\Program Files\nodejs;C:\Program Files\Git\cmd;'+$mp
+    [Environment]::SetEnvironmentVariable('Path',$mp,'Machine')
+    $env:Path=$mp
+    foreach($cmd in 'node.exe','npm.cmd','python.exe','codex.cmd','claude.exe','git.exe','C:\Anaconda3\python.exe','C:\Anaconda3\Scripts\conda.exe'){
+        & $cmd --version
+        if ($LASTEXITCODE){throw "Failed check: $cmd"}
+    }
+    Install-PackageFile .\Kugou.exe '/S'
+    Install-PackageFile .\TBTool.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /S /D=C:\TBTool'
+    foreach($target in 'KuGou.exe','图吧工具箱.exe'){
+        $path=Get-ChildItem 'C:\Program Files','C:\Program Files (x86)','C:\TBTool','C:\KuGou','C:\图吧工具箱' -File -Filter $target -Recurse -ErrorAction SilentlyContinue|Select-Object -First 1
+        if(!$path){throw "Not found for all users: $target"}
+        Add-Link ($path.BaseName+'.lnk') $path.FullName
+    }
+    # No user profiles are copied to Default. Only enable the installed Chinese keyboard.
+    New-Item C:\Windows\Setup\Scripts -ItemType Directory -Force | Out-Null
+    Copy-Item .\DoubaoKeyboard.cmd 'C:\Windows\Setup\Scripts\DoubaoKeyboard.cmd' -Force
+    Stop-Transcript
+    'User applications ready'|Set-Content .\installed.flag
+    Start-Sleep 10
+    $clean='C:\Windows\System32\Sysprep\Sysprep.exe'
+    Start-Process $clean -ArgumentList '/generalize /oobe /shutdown /quiet'
+} catch {
+    $_.Exception.Message|Set-Content "$root\FAIL.txt"
+    Write-Error $_ -ErrorAction Continue
+    Stop-Computer -Force
+}
