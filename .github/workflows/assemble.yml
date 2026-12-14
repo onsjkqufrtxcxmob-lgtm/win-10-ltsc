@@ -57,6 +57,26 @@ jobs:
         with:
           path: D:\Pinned
           key: win11-app-v1-WPS
+      - name: Restore PixPin installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-PixPin
+      - name: Restore PotPlayer installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-PotPlayer
+      - name: Restore TBTool installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-TBTool
+      - name: Restore Kugou installer
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\Pinned
+          key: win11-app-v1-Kugou
       - name: Prepare verified application cache
         shell: pwsh
         run: |

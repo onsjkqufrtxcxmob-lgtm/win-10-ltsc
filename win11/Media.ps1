@@ -26,7 +26,7 @@ function Get-WindowsESD([string]$Root) {
     $esd="$Root\Windows11.esd"
     if(!(Test-Path $esd)){
         # The Microsoft catalog specifies the transport. Require its SHA-256 before any use.
-        & curl.exe -q -fsSL --retry 3 --speed-limit 32768 --speed-time 90 --connect-timeout 45 --output "$esd.partial" $media.FilePath
+        & curl.exe -q -fsSL --retry 3 --retry-all-errors --speed-limit 32768 --speed-time 90 --connect-timeout 45 --output "$esd.partial" $media.FilePath
         if($LASTEXITCODE -or (Get-FileHash "$esd.partial").Hash -ne $media.Sha256){throw 'Microsoft ESD transfer or hash check failed'}
         Move-Item -LiteralPath "$esd.partial" -Destination $esd
     }

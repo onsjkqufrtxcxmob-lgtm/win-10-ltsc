@@ -59,6 +59,12 @@ foreach($app in $packageList){
     }
     Receive-File $app.source $pkg $app.sha256 $app.publisher
 }
+if ($PackageCache) {
+    foreach($leaf in 'Kugou.exe','TBTool.exe'){
+        $f=Join-Path $PackageCache $leaf
+        if(Test-Path $f){[IO.File]::WriteAllBytes("$factory\$leaf",[IO.File]::ReadAllBytes($f))}
+    }
+}
 Receive-File 'https://download.kugou.com/download/kugou_pc' "$factory\Kugou.exe" '' 'Guangzhou KuGou Computer Technology'
 Receive-File 'https://apac.tualatin.club/%E5%9B%BE%E5%90%A7%E5%B7%A5%E5%85%B7%E7%AE%B1202608%E5%AE%89%E8%A3%85%E5%8C%85.exe' "$factory\TBTool.exe" 'A7C707D8714791990613B2D20EB59C8E7854D5C0AE20FE616B583175B3436768'
 Get-ChildItem $factory.FullName,$store.FullName -Recurse -File|Get-FileHash|Select-Object Hash,@{n='File';e={Split-Path $_.Path -Leaf}}|Export-Csv "$Work\PackageHashes.csv" -NoTypeInformation

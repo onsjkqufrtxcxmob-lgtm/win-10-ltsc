@@ -7,7 +7,7 @@ function Receive-File([string]$Url,[string]$Path,[string]$Hash='', [string]$Publ
     if (!(Test-Path -LiteralPath $parent)) { New-Item -Path $parent -ItemType Directory -Force | Out-Null }
     if (!(Test-Path -LiteralPath $Path)) {
         $tmp=$Path+'.partial'
-        & curl.exe -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --speed-limit 16384 --speed-time 65 --connect-timeout 35 --output $tmp $Url
+        & curl.exe -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 5 --retry-all-errors --speed-limit 16384 --speed-time 65 --connect-timeout 35 --output $tmp $Url
         if ($LASTEXITCODE) { throw "Download failed: $(Split-Path $Path -Leaf)" }
         Move-Item -LiteralPath $tmp -Destination $Path
     }
