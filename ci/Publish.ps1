@@ -1,8 +1,8 @@
 # This step requires an earlier successful deployment and new-user test.
 $ErrorActionPreference='Stop'
 $tag='win11-pro-v1'
-$folder='D:\OfficeBuild\Release'
-$manifest=Get-Content "$folder\win11-media.json" -Raw|ConvertFrom-Json
+$folder=if ($env:RUNNER_OS -eq 'Linux'){"$env:RUNNER_TEMP/reference/Release"}else{'D:\OfficeBuild\Release'}
+$manifest=Get-Content "$folder/win11-media.json" -Raw|ConvertFrom-Json
 function Get-ReleaseAssets {
     $r=gh api "repos/$env:GH_REPO/releases/tags/$tag" | ConvertFrom-Json
     if($LASTEXITCODE -or $r.tag_name -ne $tag -or !$r.prerelease){ throw 'Unexpected release state' }
@@ -23,5 +23,5 @@ foreach ($part in $manifest.parts){
     $remote=$assets|Where-Object name -eq $part.name
     if($remote.state -ne 'uploaded' -or $remote.size -ne $part.size -or $remote.digest -ne ('sha256:'+$part.sha256)){throw 'Remote fragment incomplete'}
 }
-gh release upload $tag "$folder\win11-media.json"
+gh release upload $tag "$folder/win11-media.json"
 if ($LASTEXITCODE){throw 'Manifest upload failed'}

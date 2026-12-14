@@ -43,10 +43,19 @@ diskpart /s X:\letters.txt
 if not exist W:\Windows\System32\config\SYSTEM goto fail
 bcdboot W:\Windows /s S: /f UEFI
 if errorlevel 1 goto fail
+if not exist W:\Factory\reference-only goto ready
+mkdir W:\Factory\Scratch
+for %%a in (Codex Claude) do (
+  echo PREP-%%a >COM1
+  dism /English /Image:W:\ /Add-ProvisionedAppxPackage /PackagePath:W:\Factory\MSIX\%%a.msix /SkipLicense /ScratchDir:W:\Factory\Scratch
+  if errorlevel 1 goto fail
+)
+:ready
 echo BOOT-OK >COM1
 wpeutil shutdown
 :fail
 echo BOOT-FAIL >COM1
+ping -n 25 127.0.0.1 >nul
 wpeutil shutdown
 CMD
 printf '[LaunchApps]\r\n%%SYSTEMROOT%%\\System32\\cmd.exe, "/c X:\\init.cmd"\r\n' > winpeshl.ini

@@ -84,12 +84,30 @@ Get-VMNetworkAdapter -VM $vm | Remove-VMNetworkAdapter
 if(@(Get-VMNetworkAdapter -VM $vm).Count){throw 'Reference VM must be offline'}
 Set-VMKeyProtector -VMName $vmName -NewLocalKeyProtector
 Enable-VMTPM -VMName $vmName
-Set-VMFirmware -VMName $vmName -EnableSecureBoot On -SecureBootTemplate MicrosoftWindows
+Set-VMFirmware -VMName $vmName -EnableSecureBoot On -SecureBootTemplate MicrosoftWindows -FirstBootDevice (Get-VMHardDiskDrive -VM $vm)
+. "$PSScriptRoot\VMState.ps1"
 Start-VM -VM $vm
-$deadline=(Get-Date).AddMinutes(65)
+$startTime=Get-Date
+$started=$false
 do {
     Start-Sleep 20
-    Get-VM $vmName|Select-Object State,Uptime,CPUUsage,Heartbeat|Format-Table
-    if((Get-Date) -gt $deadline){throw "Inspect offline reference VM $vmName. No capture was made."}
-} while ((Get-VM $vmName).State -ne 'Off')
+    $state=Get-VM $vmName
+    if($state.State -eq 'Off'){break}
+    $elapsed=(Get-Date)-$startTime
+    if ($state.Heartbeat -match '^Ok'){$started=$true}
+    Write-Host $state.State $state.Uptime $state.CPUUsage $state.Heartbeat (Get-AuditStage $vmName)
+    if((!$started -and $elapsed.TotalMinutes -gt 6) -or $elapsed.TotalMinutes -gt 105){
+        if ($env:GITHUB_ACTIONS -eq 'true' -and (Get-VMHardDiskDrive -VMName $vmName).Path -eq $diskFile){
+            Stop-VM -VM $vm -TurnOff -Force
+            try{
+                $disk=Connect-FactoryDisk
+                $part=Get-Partition -DiskNumber $disk.Number | Where-Object Size -gt 80GB
+                if(!$part.DriveLetter){$part|Add-PartitionAccessPath -AssignDriveLetter}
+                $vol=Get-Partition -DiskNumber $disk.Number -PartitionNumber $part.PartitionNumber|Get-Volume
+                if($vol.FileSystemLabel -eq 'REFOS'){Write-GuestStatus "$($vol.DriveLetter):"}
+            }finally{if((Get-VHD $diskFile).Attached){Dismount-VHD $diskFile}}
+        }
+        throw "Reference VM timed out. No capture was made."
+    }
+}while($true)
 . "$PSScriptRoot\Capture.ps1"

@@ -5,9 +5,19 @@ Set-Location $root
 if(!(Test-Path "$root\reference-only") -or !(Get-CimInstance Win32_ComputerSystem).Model.Contains('Virtual Machine') -or
    ([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value -notlike '*-500') -or
    @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue).Count){throw 'Must run on the dedicated offline audit VM'}
+function Write-Stage([string]$Code){
+    if($Code -notmatch '^[A-Za-z0-9_.-]{1,50}$'){throw 'Invalid progress event'}
+    $Code | Add-Content C:\Factory\steps.txt
+    if(Test-Path C:\Factory\serial){
+        cmd.exe /d /c "echo STAGE $Code >COM1"
+    }else{
+        $key='HKLM:\SOFTWARE\Microsoft\Virtual Machine\Guest'
+        if(Test-Path $key){Set-ItemProperty -Path $key -Name FactoryStage -Value $Code -ErrorAction SilentlyContinue}
+    }
+}
 function Install-PackageFile($path,$arguments,[int]$minutes=20) {
     Write-Host "Installing $path"
-    (Split-Path $path -Leaf) | Add-Content C:\Factory\steps.txt
+    Write-Stage (Split-Path $path -Leaf)
     $p=Start-Process $path -ArgumentList $arguments -PassThru
     if (!$p.WaitForExit(60000*$minutes)){throw "Timeout: $path"}
     if($p.ExitCode -notin @(0,3010,1638)){throw "Installer returned $($p.ExitCode): $path"}
@@ -22,10 +32,12 @@ function Add-Link($name,$exe,$folder='C:\Users\Public\Desktop',$arguments='') {
     $shortcut.Save()
 }
 try {
+    Write-Stage AuditUser
     Start-Transcript C:\Factory\audit.log
     $apps=Get-Content "$root\Apps.json" -Raw -Encoding UTF8|ConvertFrom-Json
     $start='C:\ProgramData\Microsoft\Windows\Start Menu\Programs'
     foreach($app in $apps){
+        Write-Stage $app.id
         $exe=Join-Path $root $app.file
         if((Get-FileHash $exe).Hash -ne $app.sha256){throw "Hash mismatch: $($app.id)"}
         if($app.flags -eq 'msi'){Install-PackageFile msiexec.exe "/i $exe /qn /norestart ALLUSERS=1"}
@@ -87,6 +99,15 @@ try {
     Copy-Item .\DoubaoKeyboard.cmd 'C:\Windows\Setup\Scripts\DoubaoKeyboard.cmd' -Force
     Stop-Service -Name ToDesk_Service -Force -ErrorAction SilentlyContinue
     Get-Process -Name ToDesk,ToDesk_Service -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    if(Test-Path "$root\serial"){
+        . "$root\Privacy.ps1"
+        Set-DefaultProfile 'C:'
+        $provisioned=Get-AppxProvisionedPackage -Online
+        foreach($packageName in 'OpenAI.Codex','Claude'){
+            if($provisioned.DisplayName -notcontains $packageName){throw "Missing package $packageName"}
+        }
+    }
+    Write-Stage Sysprep
     Stop-Transcript
     'User applications ready'|Set-Content .\installed.flag
     Start-Sleep 10
@@ -94,6 +115,7 @@ try {
     $clean='C:\Windows\System32\Sysprep\Sysprep.exe'
     Start-Process $clean -ArgumentList '/generalize /oobe /shutdown /quiet'
 } catch {
+    Write-Stage "ErrorLine$($_.InvocationInfo.ScriptLineNumber)"
     $_.Exception.Message|Set-Content "$root\FAIL.txt"
     Write-Error $_ -ErrorAction Continue
     Stop-Computer -Force
