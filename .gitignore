@@ -11,3 +11,6 @@
 *.7z
 *.log
 work/
+
+bin/
+__pycache__/

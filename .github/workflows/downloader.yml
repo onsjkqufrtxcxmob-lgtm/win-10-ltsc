@@ -1,0 +1,24 @@
+name: Build and verify Windows 11 downloader
+on:
+  push:
+    branches: [win11-pro]
+    paths: ['downloader/**','tools/**','.github/workflows/downloader.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: .\tools\build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Win11-Pro-Downloader
+          path: |
+            bin/Win11-Pro-Downloader.exe
+            bin/Win11-Downloader.png
+          if-no-files-found: error
