@@ -1,4 +1,4 @@
-name: Check isolated image build hosts
+name: Check Hyper-V guest startup
 on:
   push:
     branches: [win11-pro]
@@ -6,23 +6,20 @@ on:
 permissions:
   contents: read
 jobs:
-  linux:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Inspect available virtualization and storage
-        run: |
-          df -h / /mnt
-          free -h
-          ls -l /dev/kvm /dev/loop* || true
-          grep -cE 'vmx|svm' /proc/cpuinfo || true
-          du -sh /opt/hostedtoolcache /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/microsoft /usr/local/share/boost /usr/local/share/powershell || true
-  windows:
+  test:
     runs-on: windows-latest
+    timeout-minutes: 5
     steps:
-      - name: Check Hyper-V support
+      - shell: powershell
         run: |
-          Get-CimInstance Win32_Processor | Select-Object VirtualizationFirmwareEnabled,VMMonitorModeExtensions,SecondLevelAddressTranslationExtensions
-          Get-Volume | Format-Table DriveLetter,SizeRemaining,Size
-          Get-WindowsFeature Hyper-V
-          Get-Command New-VM -ErrorAction SilentlyContinue
-          exit 0
+          Get-Service vmms
+          Get-Command oscdimg.exe -ErrorAction SilentlyContinue | Select-Object Source
+          Get-ChildItem 'C:\Program Files (x86)\Windows Kits' -Filter oscdimg.exe -Recurse -ErrorAction SilentlyContinue |Select-Object FullName
+          $vm=New-VM -Name TestReference -Generation 2 -NoVHD -MemoryStartupBytes 2GB -Path D:\
+          Get-VMNetworkAdapter -VM $vm|Remove-VMNetworkAdapter
+          Set-VMKeyProtector -VMName TestReference -NewLocalKeyProtector
+          Enable-VMTPM -VMName TestReference
+          Start-VM -VM $vm
+          Start-Sleep 4
+          Get-VM TestReference | Format-Table Name,State,Status
+          Stop-VM -VM $vm -TurnOff -Force
