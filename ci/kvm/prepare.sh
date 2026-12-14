@@ -32,7 +32,7 @@ wimlib-imagex export source.esd 3 setup/sources/boot.wim --boot --compress=LZX -
 cat > init.cmd <<'CMD'
 @echo off
 wpeinit
-echo WINDOWS-PE >COM1
+echo WINDOWS-PE
 (echo select disk 0
 echo select partition 1
 echo assign letter=S
@@ -41,20 +41,21 @@ echo assign letter=W
 )>X:\letters.txt
 diskpart /s X:\letters.txt
 if not exist W:\Windows\System32\config\SYSTEM goto fail
+echo PE >W:\Factory\pe.txt
 bcdboot W:\Windows /s S: /f UEFI
 if errorlevel 1 goto fail
 if not exist W:\Factory\reference-only goto ready
 mkdir W:\Factory\Scratch
 for %%a in (Codex Claude) do (
-  echo PREP-%%a >COM1
-  dism /English /Image:W:\ /Add-ProvisionedAppxPackage /PackagePath:W:\Factory\MSIX\%%a.msix /SkipLicense /ScratchDir:W:\Factory\Scratch
+  echo PREP-%%a >>W:\Factory\pe.txt
+  dism /English /Image:W:\ /Add-ProvisionedAppxPackage /PackagePath:W:\Factory\MSIX\%%a.msix /SkipLicense /ScratchDir:W:\Factory\Scratch >>W:\Factory\pe.txt 2>&1
   if errorlevel 1 goto fail
 )
 :ready
-echo BOOT-OK >COM1
+echo BOOT-OK >>W:\Factory\pe.txt
 wpeutil shutdown
 :fail
-echo BOOT-FAIL >COM1
+echo BOOT-FAIL >>W:\Factory\pe.txt
 ping -n 25 127.0.0.1 >nul
 wpeutil shutdown
 CMD
