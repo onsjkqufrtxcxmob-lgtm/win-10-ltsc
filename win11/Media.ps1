@@ -40,7 +40,7 @@ function Get-ProfessionalIndex([string]$ImagePath){
         $info=Get-WindowsImage -ImagePath $ImagePath -Index $item.ImageIndex
         if($info.EditionId -eq 'Professional'){
             Write-Host 'Windows Pro' $info.ImageIndex $info.EditionId $info.Architecture $info.DefaultLanguage $info.Languages
-            if($info.Architecture -notin @('9','x64','amd64') -or $info.DefaultLanguage -ne 'zh-CN'){throw 'Wrong Pro platform or language'}
+            if([string]$info.Architecture -notin @('9','x64','amd64') -or @($info.Languages) -notcontains 'zh-CN'){throw 'Wrong Pro platform or language'}
             [int]$item.ImageIndex
         }
     })

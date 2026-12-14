@@ -39,7 +39,7 @@ try {
     $wim="$out\install.wim"
     Invoke-DismChecked @('/Capture-Image',"/CaptureDir:$v\","/ImageFile:$wim",'/Name:Windows 11 Pro','/Description:Windows 11 Pro zh-CN x64','/Compress:max','/CheckIntegrity','/Verify')
     $check=Get-WindowsImage -ImagePath $wim -Index 1
-    if($check.EditionId -ne 'Professional' -or $check.DefaultLanguage -ne 'zh-CN'){throw 'Wrong image edition or language'}
+    if($check.EditionId -ne 'Professional' -or @($check.Languages) -notcontains 'zh-CN'){throw 'Wrong image edition or language'}
 } finally {
     if((Get-VHD $diskFile).Attached){Dismount-VHD $diskFile}
 }
