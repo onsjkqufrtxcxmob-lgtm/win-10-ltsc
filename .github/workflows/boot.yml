@@ -8,7 +8,7 @@ permissions:
 jobs:
   boot:
     env:
-      BOOT_SOURCE: '25H2'
+      BOOT_SOURCE: 'MicrosoftCurrent'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:

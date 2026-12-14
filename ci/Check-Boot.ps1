@@ -27,10 +27,13 @@ bcdboot.exe "$volume\Windows" /s "$($esp.DriveLetter):" /f UEFI
 if($LASTEXITCODE){throw 'bcdboot failed'}
 $store="$($esp.DriveLetter):\EFI\Microsoft\Boot\BCD"
 bcdedit.exe /store $store /set '{default}' nocrashautoreboot Yes
+bcdedit.exe /store $store /set '{default}' bootlog Yes
 Dismount-VHD $diskFile
 $vm=New-VM -Name BootTest -Generation 2 -MemoryStartupBytes 6GB -Path $work -VHDPath $diskFile
 Set-VM -VM $vm -ProcessorCount 2 -AutomaticCheckpointsEnabled $false -AutomaticStartAction Nothing
-Get-VMNetworkAdapter -VM $vm|Remove-VMNetworkAdapter
+# Keep one disconnected adapter. Windows never has access to an external switch.
+Get-VMNetworkAdapter -VM $vm|Disconnect-VMNetworkAdapter
+if((Get-VMNetworkAdapter -VM $vm).SwitchName){throw 'Not isolated'}
 Set-VMKeyProtector -VMName BootTest -NewLocalKeyProtector
 Enable-VMTPM -VMName BootTest
 Set-VMFirmware -VMName BootTest -EnableSecureBoot On -SecureBootTemplate MicrosoftWindows -FirstBootDevice (Get-VMHardDiskDrive -VM $vm)
@@ -59,4 +62,22 @@ for($k=0;$k -lt 45;$k++){
     if($k -in 2,6,14,33){Show-InitialBoot}
 }
 Stop-VM -VMName BootTest -TurnOff -Force
-if($view.Heartbeat -notmatch '^Ok'){throw 'No guest heartbeat'}
+if($view.Heartbeat -notmatch '^Ok'){
+    $attached=Mount-VHD $diskFile -ReadOnly -PassThru|Get-Disk
+    try{
+        $vol=Get-Partition -DiskNumber $attached.Number|Get-Volume|Where-Object FileSystemLabel -eq BOOTTEST
+        if($vol.DriveLetter){
+            $dir="$($vol.DriveLetter):\Windows"
+            foreach($name in 'ntbtlog.txt','MEMORY.DMP','Panther\setupact.log','Panther\setuperr.log'){
+                $file=Join-Path $dir $name
+                if(Test-Path $file){Write-Host $name (Get-Item $file).Length}
+            }
+            if(Test-Path "$dir\ntbtlog.txt"){Get-Content "$dir\ntbtlog.txt" -Tail 8}
+            foreach($name in 'System','Application'){
+                $file="$dir\System32\winevt\Logs\$name.evtx"
+                if(Test-Path $file){Get-WinEvent -Path $file -MaxEvents 12 -ErrorAction SilentlyContinue|Select-Object ProviderName,Id,LevelDisplayName|Format-Table}
+            }
+        }
+    }finally{Dismount-VHD $diskFile}
+    throw 'No guest heartbeat'
+}
