@@ -21,3 +21,32 @@ jobs:
           . .\win11\Media.ps1
           $choice=Get-ProSource $env:RUNNER_TEMP
           Write-Host $choice.FileName $choice.Sha256
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [base, QQ, Baidu]
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: powershell
+        env:
+          MEDIA_TARGET: ${{ matrix.source }}
+        run: |
+          . .\win11\Fetch.ps1
+          . .\win11\Media.ps1
+          if ($env:MEDIA_TARGET -eq 'base'){
+            $esd=Get-WindowsESD $env:RUNNER_TEMP
+            $images=Get-WindowsImage -ImagePath $esd
+            $images | Format-Table ImageIndex,ImageName
+            $pro=$images|Where-Object {$_.ImageName -match '^Windows 11 (Pro|专业版)$'}
+            if(!$pro){throw 'Pro not found'}
+            Get-WindowsImage -ImagePath $esd -Index $pro.ImageIndex | Format-List ImageName,EditionId,Architecture,DefaultLanguage,Languages
+          }else{
+            $app=(Get-Content win11\Apps.json -Raw -Encoding UTF8|ConvertFrom-Json)|Where-Object {$_.id -eq $env:MEDIA_TARGET}
+            Receive-File $app.source (Join-Path $env:RUNNER_TEMP $app.file) $app.sha256
+            Write-Host $app.id 'SHA-256 verified'
+          }
