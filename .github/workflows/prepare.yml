@@ -1,0 +1,32 @@
+name: Pin verified Windows installers
+on:
+  push:
+    branches: [win11-pro]
+    paths: [.github/workflows/prepare.yml]
+permissions:
+  contents: read
+jobs:
+  pins:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: |
+          . .\win11\Fetch.ps1
+          . .\win11\Dev.ps1
+          . .\win11\Desktop.ps1
+          $p=New-Item "$env:RUNNER_TEMP\Verified" -ItemType Directory
+          Get-DesktopPackages $p.FullName
+          Receive-File 'https://download.kugou.com/download/kugou_pc' "$p\Kugou.exe" '' 'Guangzhou KuGou Computer Technology'
+          Get-DevPackages $p.FullName
+          Get-ChildItem $p -File | ForEach-Object { Write-Host "PIN $($_.Name) $((Get-FileHash $_.FullName).Hash) $($_.Length)" }
+          $m=Get-Content "$p\Codex\node_modules\@openai\codex\package.json" -Raw | ConvertFrom-Json
+          Write-Host "CODEX $($m.version)"
+          & "$p\claude.exe" --version
+          $node=(Read-WebJson 'https://nodejs.org/dist/index.json')
+          ($node | Where-Object { $_.lts -and $_.files -contains 'win-x64-msi' } | Select-Object -First 1).version
+          $g=Read-WebJson 'https://api.github.com/repos/git-for-windows/git/releases/latest'
+          ($g.assets|Where-Object {$_.name -match '^Git-[\d.]+-64-bit.exe$'}|Select-Object -First 1).browser_download_url
