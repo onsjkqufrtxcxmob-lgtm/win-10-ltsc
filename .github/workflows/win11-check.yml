@@ -1,0 +1,33 @@
+name: Validate Win11 build scripts
+on:
+  push:
+    branches: [win11-pro]
+    paths: ['win11/**', '.github/workflows/win11-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate scripts and verify published installer metadata
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if (Test-Path .\win11\Test.ps1) { & .\win11\Test.ps1 }
+          $u = 'https://go.microsoft.com/fwlink?linkid=2156292'
+          curl.exe -fLsS --retry 2 $u -o catalog.cab
+          if ($LASTEXITCODE) {throw 'No catalog'}
+          expand.exe -F:*.xml catalog.cab .
+          [xml]$catalog=Get-Content .\products.xml -Raw -Encoding UTF8
+          $choices=@($catalog.SelectNodes('//File')|Where-Object { $_.LanguageCode -eq 'zh-cn' -and $_.Architecture -eq 'x64' })
+          if (!$choices) {throw 'no x64 zh-CN media'}
+          $choices | Select-Object -First 4 | ForEach-Object { $_.OuterXml }
+          $node=(Invoke-RestMethod https://nodejs.org/dist/index.json|Where-Object { $_.lts -and $_.files -contains 'win-x64-msi' } | Select-Object -First 1).version
+          Write-Host "Node LTS $node"
+          $ana=(Invoke-WebRequest -UseBasicParsing https://repo.anaconda.com/archive/).Content
+          [regex]::Matches($ana,'Anaconda3-[0-9.]+-[0-9]+-Windows-x86_64.exe') | Select-Object -First 2 -ExpandProperty Value
+          (Invoke-RestMethod https://persistent.oaistatic.com/codex-app-prod/windows-store-update.json) | Select-Object storeProductId,packageIdentity,buildVersion
