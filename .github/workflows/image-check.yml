@@ -1,0 +1,25 @@
+name: Verify offline Windows image deployment
+on:
+  push:
+    branches: [win11-pro]
+    paths: [.github/workflows/image-check.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: powershell
+        name: Verify the DISM source, virtual disk and provisioned packages
+        run: |
+          $text=Get-Content win11\Build.ps1 -Raw -Encoding UTF8
+          $text=$text.Remove($text.IndexOf('Get-DevPackages'),$text.IndexOf('New-VHD')-$text.IndexOf('Get-DevPackages'))
+          $text=$text.Substring(0,$text.IndexOf('    New-Item "$volume\Windows\Panther"'))
+          $text+='    Write-Host "All packages provisioned" } finally { Dismount-VHD $diskFile }'
+          $text=$text.Replace('    $disk=$image | Get-Disk','    $disk=$image | Get-Disk; Write-Host $disk.BusType $disk.Number $disk.IsBoot $disk.IsSystem')
+          $text | Set-Content win11\Probe.ps1 -Encoding UTF8
+          .\win11\Probe.ps1 -Work D:\Preflight -WimOnly
