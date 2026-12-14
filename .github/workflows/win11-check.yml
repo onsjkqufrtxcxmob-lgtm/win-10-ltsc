@@ -19,30 +19,23 @@ jobs:
           $ErrorActionPreference='Stop'
           if (Test-Path .\win11\Test.ps1) { & .\win11\Test.ps1 }
           . .\win11\Fetch.ps1
-          $sdk='https://apac.tualatin.club/%E5%9B%BE%E5%90%A7%E5%B7%A5%E5%85%B7%E7%AE%B1202608%E5%AE%89%E8%A3%85%E5%8C%85.exe'
-          curl.exe -sSL --max-time 140 -o tb.exe -w "%{http_code} %{size_download}" $sdk
-          Get-FileHash tb.exe -Algorithm MD5|Format-List
-          Get-FileHash tb.exe|Format-List
-          7z l tb.exe |Select-Object -First 18
-          $pkg=Read-WebJson 'https://registry.npmjs.org/@openai/codex/latest'
-          $pkg.optionalDependencies|Format-List
-          curl.exe -fsSL --max-time 90 'https://claude.ai/api/desktop/win32/x64/msix/latest/redirect' -o desktop.msix
-          tar.exe -xOf desktop.msix AppxManifest.xml |Where-Object {$_ -match 'Identity|Dependency|TargetDeviceFamily'}|Select-Object -First 8
-          (Get-AuthenticodeSignature desktop.msix).Status
-          (Read-WebJson 'https://downloads.claude.ai/claude-code-releases/2.1.346/manifest.json').platforms.'win32-x64' |Format-List
-          Get-CodexCLI "$pwd\cli"
-          node .\cli\Codex\node_modules\@openai\codex\bin\codex.js --version
-          $body=@{Products='PN=Windows.Products.Cab.amd64&V=0.0.0.0';DeviceAttributes='DUScan=1;OSVersion=10.0.26100.1'} | ConvertTo-Json -Compress
-          $meta=Invoke-RestMethod -Method Post -ContentType 'application/json' -Uri 'https://fe3.delivery.mp.microsoft.com/UpdateMetadataService/updates/search/v1/bydeviceinfo/' -Body $body
-          $file=$meta.FileLocations | Where-Object { $_.FileName -like '*.cab' } | Select-Object -First 1
-          if(!$file){throw 'no products cab'}
-          $file | Select-Object FileName,Size,Digest | Format-List
-          Write-Host ([uri]$file.Url).Host
-          curl.exe -sSL -w "%{http_code}" $file.Url -o catalog.cab
-          if((Get-FileHash catalog.cab).Hash -ne [BitConverter]::ToString([convert]::FromBase64String($file.Digest)).Replace('-','')){throw 'Bad cab digest'}
-          if($LASTEXITCODE){throw 'catalog download failed'}
-          7z e -y catalog.cab -oxml | Out-Null
-          [xml]$catalog=Get-Content (Get-ChildItem xml -File | Sort-Object Length -Descending | Select-Object -First 1).FullName -Raw -Encoding UTF8
-          $choices=@($catalog.SelectNodes("//*[local-name()='File']")|Where-Object { $_.LanguageCode -eq 'zh-cn' -and $_.Architecture -eq 'x64' -and $_.Edition -eq 'Professional' })
-          if (!$choices) {throw 'no x64 zh-CN Pro media'}
-          $choices | Select-Object FileName,Size,Sha256,FilePath | Format-List
+          . .\win11\Media.ps1
+          . .\win11\Dev.ps1
+          $choice=Get-ProSource $env:RUNNER_TEMP
+          Write-Host $choice.FileName
+          $testUrl=$choice.FilePath -replace '^http:','https:'
+          curl.exe -sSIL -w "%{http_code}" -o NUL $testUrl
+          $p="$env:RUNNER_TEMP\packages"
+          mkdir $p|Out-Null
+          Receive-File 'https://claude.ai/api/desktop/win32/x64/msix/latest/redirect' "$p\Claude.msix"
+          [xml]$manifest=(tar.exe -xOf "$p\Claude.msix" AppxManifest.xml) -join ' '
+          $manifest.Package.Identity|Format-List
+          (Get-AuthenticodeSignature "$p\Claude.msix").SignerCertificate.Subject
+          if(Get-Command winget -ErrorAction SilentlyContinue){
+            winget download --id 9PLM9XGG6VKS -e --source msstore --architecture x64 --download-directory "$p\Store" --skip-license --accept-source-agreements --accept-package-agreements --disable-interactivity
+            Get-ChildItem "$p\Store" -Recurse -ErrorAction SilentlyContinue |Select-Object Name,Length
+          } else { Write-Host 'WinGet is not installed on the runner' }
+          Get-DevPackages $p
+          node "$p\Codex\node_modules\@openai\codex\bin\codex.js" --version
+          & "$p\claude.exe" --version
+          Get-ChildItem $p -File | Select-Object Name,Length
