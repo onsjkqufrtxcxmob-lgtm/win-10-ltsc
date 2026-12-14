@@ -1,0 +1,17 @@
+name: Validate stock Windows boot
+on:
+  push:
+    branches: [win11-pro]
+    paths: [ci/Check-Boot.ps1]
+permissions:
+  contents: read
+jobs:
+  boot:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: .\ci\Check-Boot.ps1
