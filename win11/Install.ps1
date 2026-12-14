@@ -61,6 +61,12 @@ try {
         & $cmd --version
         if ($LASTEXITCODE){throw "Failed check: $cmd"}
     }
+    foreach($format in '7z','zip'){
+        & 'C:\Program Files\7-Zip\7z.exe' a "-t$format" "$root\test.$format" "$root\Apps.json"
+        if($LASTEXITCODE){throw "Archive creation failed: $format"}
+        & 'C:\Program Files\7-Zip\7z.exe' t "$root\test.$format"
+        if($LASTEXITCODE){throw "Archive verification failed: $format"}
+    }
     Install-PackageFile .\Kugou.exe '/S'
     Install-PackageFile .\TBTool.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /S /D=C:\TBTool'
     foreach($target in 'KuGou.exe','图吧工具箱.exe'){
@@ -71,6 +77,8 @@ try {
     # No user profiles are copied to Default. Only enable the installed Chinese keyboard.
     New-Item C:\Windows\Setup\Scripts -ItemType Directory -Force | Out-Null
     Copy-Item .\DoubaoKeyboard.cmd 'C:\Windows\Setup\Scripts\DoubaoKeyboard.cmd' -Force
+    Stop-Service -Name ToDesk_Service -Force -ErrorAction SilentlyContinue
+    Get-Process -Name ToDesk,ToDesk_Service -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Stop-Transcript
     'User applications ready'|Set-Content .\installed.flag
     Start-Sleep 10

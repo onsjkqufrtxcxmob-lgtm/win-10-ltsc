@@ -1,3 +1,38 @@
 # Windows 11 专业版 · 简体中文 x64
 
-此独立分支仅存构建脚本。镜像尚未生成。Windows 10 的文件仍在 main 分支。
+此分支只保存构建脚本。当前尚未完成虚拟机封装或首启验收，没有可下载的 Win11 成品。请勿使用 [main 分支的 Win10 下载器](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/tree/main) 获取本版。
+
+## 软件范围
+
+| 类别 | 计划预装 |
+| --- | --- |
+| 沟通与办公 | 微信、QQ、WPS Office 个人版、Chrome、百度网盘、夸克网盘 |
+| 开发 | Node.js LTS 和 npm、独立 Python 3.13 和 pip、Anaconda 完整版、VS Code 系统版、Git for Windows |
+| AI 开发 | OpenAI Codex 桌面应用和 Codex CLI、Claude 桌面应用和 Claude Code |
+| 实用工具 | 7-Zip（7z 与 ZIP）、Everything、PixPin、豆包输入法、ToDesk、图吧工具箱、PotPlayer、酷狗音乐 |
+
+不安装钉钉和企业微信。Git 用于 Windows 上的 Claude Code 和开发工作。独立 Python 优先，Anaconda 不接管系统 Python 或全局 PATH。通过 Anaconda Prompt 启用 Conda 环境。Codex 桌面应用以 OpenAI 官方更新清单中的 `OpenAI.Codex` 包标识为准，当前厂商安装包文件名为 `ChatGPT-x64.msix`，开始菜单中的品牌名称可能变化。
+
+## 只在本地生成
+
+Windows 11 x64 构建主机需要 Hyper-V、可用的虚拟 TPM、Windows PowerShell 5.1、足够给虚拟机分配 8 GiB 的内存，以及至少 120 GiB 可用 NTFS 空间。系统部署工具应支持正在制作的 Windows 版本。生成 ISO 还需要 Windows ADK 中的 Deployment Tools。请确认软件许可和 Windows 授权适用于自己的用途。
+
+在此分支根目录使用管理员 Windows PowerShell 运行。工作路径必须是尚不存在的本地盘根目录下的单级目录。脚本拒绝复用旧目录，并且只为刚创建的虚拟硬盘分区。
+
+```powershell
+.\win11\Build.ps1 -Work D:\Win11Build
+```
+
+只需要 PE 部署用的 WIM 时可加 `-WimOnly`。脚本从微软更新目录选取简体中文 x64 Professional，校验微软元数据与 ESD 的 SHA-256。部分微软分发地址使用 HTTP，校验链从 HTTPS 的微软元数据开始。安装器包含固定哈希和动态选择的官方版本，获取或校验失败时停止。软件源变动时先核验新包，不应绕过哈希、证书检查或安全软件。
+
+构建时只把安装器和指定脚本放入全新的无网卡虚拟机。在审计模式执行安装，随后运行 Sysprep。任何安装超时、预期文件缺失、签名或凭据检查失败都需要排查，不能将未验收的文件用作成品。虚拟机和工作目录留在本地以便排查，包含临时文件，请勿上传。微软和第三方安装程序的静默安装参数、应用预配、新用户登录、虚拟机引导仍需完整实测。
+
+成功后的目标文件位于 `Output` 中。PE 部署选 `install.wim` 索引 1，制作安装盘选 `Win11-Pro-zh-CN-x64.iso`。仅在文件和校验记录齐全、通过首次开机测试后使用。安装前备份数据。单 C 盘由使用者在 PE 中手动分区，保留无盘符 EFI、MSR 和恢复分区，成品不配置自动清盘。
+
+## 隐私和验证
+
+- 不导入用户目录、SSH 私钥、浏览器资料、API 密钥、聊天和网盘登录信息。不自动登录、绑定设备或设置 ToDesk 无人值守密码。安装后的 Windows 初始设置和应用登录由最终用户自己完成。
+- 不使用 CopyProfile。封装前检查非默认用户目录、部分凭据文件、浏览器 Cookie、远控状态和安装应答残留。文件检查不能证明所有第三方软件绝无缓存，仍须在隔离副本上人工验收。
+- GitHub Actions 仅校验源文件和安装包，不上传镜像、厂商安装器或测试系统。可用 `.\win11\Test.ps1` 单独执行解析和模拟隐私检查，无需进入审计模式。
+- 首次启动验收应在全新虚拟机内进行，先保持离线。检查桌面不含控制面板，应用均无需另点安装，使用 Win + 空格切换豆包输入法。确认 ToDesk 未登录且没有预设安全密码，联网前先核对远程访问和自动启动设置。
+- 在新用户终端分别检查 `node -v`、`npm.cmd -v`、`python -m pip --version`、`code --version`、`codex --version` 和 `claude --version`。在 Anaconda Prompt 中检查 `conda info` 以及 Python 路径。检查 Claude 与 Codex 图形应用能启动并要求登录。

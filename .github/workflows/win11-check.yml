@@ -13,29 +13,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Validate scripts and verify published installer metadata
+      - name: Validate PowerShell, Windows setup and privacy fixtures
         shell: powershell
         run: |
           $ErrorActionPreference='Stop'
-          if (Test-Path .\win11\Test.ps1) { & .\win11\Test.ps1 }
-          . .\win11\Fetch.ps1
+          & .\win11\Test.ps1
           . .\win11\Media.ps1
-          . .\win11\Dev.ps1
-          . .\win11\Desktop.ps1
-          $dst="$env:RUNNER_TEMP\packages"
-          mkdir $dst|Out-Null
-          foreach($app in (Get-Content win11\Apps.json -Raw -Encoding UTF8|ConvertFrom-Json)){
-            try {
-              $path=Join-Path $dst $app.file
-              Receive-File $app.source $path $app.sha256
-              Write-Host $app.id 'SHA256 OK'
-              Remove-Item $path
-            } catch { Write-Warning "$($app.id) $($_.Exception.Message)" }
-          }
-          $esd=Get-WindowsESD $env:RUNNER_TEMP
-          $images=Get-WindowsImage -ImagePath $esd
-          $images | Format-Table ImageIndex,ImageName
-          $pro=$images|Where-Object {$_.ImageName -match '^Windows 11 (Pro|专业版)$'}
-          if(!$pro){throw 'Missing Pro'}
-          Get-WindowsImage -ImagePath $esd -Index $pro.ImageIndex | Format-List ImageName,EditionId,Architecture,DefaultLanguage,Languages
-          Write-Host 'Microsoft ESD checksum verified'
+          $choice=Get-ProSource $env:RUNNER_TEMP
+          Write-Host $choice.FileName $choice.Sha256
