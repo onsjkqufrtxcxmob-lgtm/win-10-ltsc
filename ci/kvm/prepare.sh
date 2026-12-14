@@ -17,7 +17,7 @@ grep -iq 'Professional' edition
 grep -iq 'zh-CN' edition
 test ! -e disk.raw
 truncate -s 105G disk.raw
-sgdisk -n1:2048:+300M -t1:ef00 -n2:0:+16M -t2:0:0c01 -n3:0:0 -t3:0700 disk.raw
+sgdisk -n1:2048:+300M -t1:ef00 -n2:0:+16M -t2:0c01 -n3:0:0 -t3:0700 disk.raw
 dev=$(sudo losetup --partscan --find --show disk.raw)
 [[ "$dev" == /dev/loop* && "$(sudo losetup -nO BACK-FILE "$dev")" == "$PWD/disk.raw" ]]
 trap 'sudo losetup -d "$dev"' EXIT
