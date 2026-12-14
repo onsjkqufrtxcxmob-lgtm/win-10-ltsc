@@ -1,0 +1,32 @@
+name: Publish the tested Windows 11 downloader
+on:
+  push:
+    branches: [win11-pro]
+    paths: [.github/workflows/launch-client.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Retrieve and validate the exact Windows build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          gh api "repos/$GH_REPO/actions/artifacts/16768595327/zip" > tool.zip
+          echo '2729b39826d83a1dc9c6fa6454dc715e39eeea7eae34029f32eb96d8a5e2a039  tool.zip' | sha256sum -c
+          unzip tool.zip
+          sha256sum Win11-Pro-Downloader.exe > Downloader-SHA256.txt
+          cat > notes.md <<'NOTES'
+          **[下载 Win11-Pro-Downloader.exe](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/releases/download/win11-pro-v1/Win11-Pro-Downloader.exe)**
+
+          当前发布的是下载器。Win11 专业版预装镜像正在封装验证，尚未开放下载。镜像就绪后重新打开工具或点“刷新”，无需登录 GitHub，也无需另下合并程序。
+
+          在 64 位 Windows 10 或 11 上使用。PE 部署选 WIM，安装盘选 ISO。选择保存位置后将自动下载并校验，续传时保留临时文件并选择相同文件夹。工具没有代码签名，不会安装系统或更改分区。
+
+          [源代码和构建进度](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/tree/win11-pro) · [程序校验值](https://github.com/onsjkqufrtxcxmob-lgtm/win-10-ltsc/releases/download/win11-pro-v1/Downloader-SHA256.txt)
+          NOTES
+          gh release create win11-pro-v1 --target "$GITHUB_SHA" --prerelease --latest=false --title 'Windows 11 专业版 · 免登录镜像下载器' --notes-file notes.md Win11-Pro-Downloader.exe Win11-Downloader.png Downloader-SHA256.txt
