@@ -33,3 +33,17 @@ function Get-WindowsESD([string]$Root) {
     if((Get-Item $esd).Length -ne [long]$media.Size -or (Get-FileHash $esd).Hash -ne $media.Sha256){throw 'Invalid or outdated ESD'}
     $esd
 }
+
+function Get-ProfessionalIndex([string]$ImagePath){
+    $matchesPro=@(foreach($item in Get-WindowsImage -ImagePath $ImagePath){
+        if ($item.ImageIndex -lt 4){continue}
+        $info=Get-WindowsImage -ImagePath $ImagePath -Index $item.ImageIndex
+        if($info.EditionId -eq 'Professional'){
+            Write-Host 'Windows Pro' $info.ImageIndex $info.EditionId $info.Architecture $info.DefaultLanguage $info.Languages
+            if($info.Architecture -notin @('9','x64','amd64') -or $info.DefaultLanguage -ne 'zh-CN'){throw 'Wrong Pro platform or language'}
+            [int]$item.ImageIndex
+        }
+    })
+    if ($matchesPro.Count -ne 1){throw 'No unique Pro edition'}
+    $matchesPro[0]
+}

@@ -28,12 +28,7 @@ function Invoke-DismChecked([string[]]$Options){
     if($LASTEXITCODE -ne 0){throw "DISM failed with $LASTEXITCODE"}
 }
 $esd=Get-WindowsESD $Work
-$images=Get-WindowsImage -ImagePath $esd
-$pro=@($images|Where-Object {$_.ImageName -match '^Windows 11 (Pro|专业版)$'})
-if($pro.Count -ne 1){throw 'Windows 11 Pro not uniquely identified'}
-$idx=$pro[0].ImageIndex
-$detail=Get-WindowsImage -ImagePath $esd -Index $idx
-if ($detail.EditionId -ne 'Professional' -or $detail.Architecture -ne 9 -or $detail.DefaultLanguage -ne 'zh-CN'){throw 'Not a Simplified Chinese x64 Pro image'}
+$idx=Get-ProfessionalIndex $esd
 if(!$WimOnly){
     Invoke-DismChecked @('/Apply-Image',"/ImageFile:$esd",'/Index:1',"/ApplyDir:$media",'/CheckIntegrity')
     if(!(Test-Path "$media\boot\etfsboot.com") -or !(Test-Path "$media\efi\microsoft\boot\efisys.bin")){throw 'Unexpected media layout'}
