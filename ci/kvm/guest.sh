@@ -45,7 +45,18 @@ for i in $(seq 1 325);do
   if ! test -f qpid || ! kill -0 "$(cat qpid)" 2>/dev/null; then break; fi
   grep -aoE 'STAGE [A-Za-z0-9_.-]{1,50}' serial.txt | tail -1 || true
   if ((i==4 || i==12 || i==20));then shot || true;fi
-  if ((i==27)) && ! grep -aq STAGE serial.txt;then shot || true;fi
+  if ((i%12==0));then
+    shot || true
+    state=$(sha256sum screen.ppm | cut -d' ' -f1)
+    if [[ "$state" == "${previous:-}" ]];then idle=$((idle+1));else idle=0;fi
+    previous=$state
+    if ((idle>=3)) && ! grep -aq STAGE serial.txt;then
+      echo 'No install events and unchanged boot screen for twelve minutes'
+      sendMonitor quit || true
+      sleep 6
+      break
+    fi
+  fi
 done
 test ! -f qpid || ! kill -0 "$(cat qpid)" 2>/dev/null
 df -h .

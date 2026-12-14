@@ -24,7 +24,7 @@ jobs:
         run: bash ci/kvm/prepare.sh
       - name: Stage only hash-matched installers and configuration
         run: bash ci/kvm/stage.sh
-      - name: Validate PE staging on disk and install programs offline
+      - name: Check PE provisioning, start audit mode and install programs
         env:
           BUILD_APPS: 'yes'
         run: bash ci/kvm/guest.sh
