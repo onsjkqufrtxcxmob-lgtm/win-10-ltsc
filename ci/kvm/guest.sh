@@ -28,13 +28,14 @@ function shot() {
 runGuest -drive file=pe.iso,if=none,id=dvd,format=raw,media=cdrom,readonly=on -device ide-cd,bus=ide.1,drive=dvd,bootindex=1
 for i in $(seq 1 130);do
   sleep 2
-  if ! test -S mon; then break; fi
+  if ! test -f qpid || ! kill -0 "$(cat qpid)" 2>/dev/null; then break; fi
   if ((i<12));then sendMonitor 'sendkey spc';fi
-  if ((i%30==0));then shot;fi
+  if ((i%20==0));then shot || break;fi
 done
 strings serial.txt | tail -8
 grep -a -q BOOT-OK serial.txt
-test ! -S mon
+test ! -f qpid || ! kill -0 "$(cat qpid)" 2>/dev/null
+swtpm socket --tpm2 --tpmstate dir=tpm --ctrl type=unixio,path=tpm/sock --daemon
 runGuest
 for i in 1 2 3 4;do sleep 45;shot;done
 sendMonitor quit
