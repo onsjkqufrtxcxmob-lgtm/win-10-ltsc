@@ -9,7 +9,7 @@
         [xml]$manifest=(tar.exe -xOf $file AppxManifest.xml) -join ' '
         $id=$manifest.Package.Identity
         if ($id.ProcessorArchitecture -ne 'x64'){throw "Wrong architecture: $app"}
-        if ($app -eq 'Codex' -and ($id.Name -ne 'OpenAI.Codex' -or $id.Version -ne $info.buildVersion)){throw 'Unexpected OpenAI MSIX identity'}
+        if ($app -eq 'Codex' -and ($id.Name -ne 'OpenAI.Codex' -or $id.Version -ne $info.buildVersion -or $id.Publisher -ne 'CN=50BDFD77-8903-4850-9FFE-6E8522F64D5B')){throw 'Unexpected OpenAI MSIX identity'}
         if ($app -eq 'Claude' -and $id.Name -ne 'Claude'){throw 'Unexpected Claude MSIX identity'}
         Write-Host $id.Name $id.Version $id.Publisher
         $manifest.Package.Dependencies.ChildNodes | ForEach-Object { Write-Host $_.OuterXml }
